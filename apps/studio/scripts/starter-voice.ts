@@ -96,8 +96,7 @@ try {
           const w = window as unknown as { kokoro?: InstanceType<typeof m.KokoroEngine> };
           w.kokoro ??= new m.KokoroEngine({ assets: '/speech/kokoro/', wasm: '/speech/ort/' });
           // As `makeLine` makes it, but not fitted to its time, which may change.
-          const plain = await w.kokoro.speak(text, voice);
-          const samples = m.changeVoice(plain, w.kokoro.sampleRate, voice);
+          const samples = await m.sayLine(w.kokoro, { text, voice });
           const pcm = Int16Array.from(samples, (s) =>
             Math.max(-32768, Math.min(32767, Math.round(s * 32767))),
           );

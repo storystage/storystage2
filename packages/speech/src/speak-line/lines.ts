@@ -7,7 +7,8 @@
  */
 import { lineDuration } from '@storystage/story-api';
 import type { Accent, CastVoice } from './presets.ts';
-import { changeVoice, fitToTime } from './voice-change.ts';
+import { joinWithPauses, pausedParts } from './pauses.ts';
+import { changeVoice, FIT_MAX_SPEED, fitToTime } from './voice-change.ts';
 
 /** Turns words into sound in one of Kokoro's voices. */
 export interface SpeechEngine {
@@ -54,11 +55,33 @@ export interface PrepareOptions {
   readonly recordedOnly?: boolean;
 }
 
-/** Makes one line's sound: the engine's voice, changed for its preset, fitted to its time. */
+/**
+ * A line's sound before it's fitted to its time: the engine's voice, changed for its preset, with a
+ * pause at each "…" (`pauses.ts`). The recordings are made of this.
+ */
+export async function sayLine(
+  engine: SpeechEngine,
+  { text, voice }: Pick<Line, 'text' | 'voice'>,
+): Promise<Float32Array> {
+  const sounds: Float32Array[] = [];
+  for (const part of pausedParts(text)) sounds.push(await sayWhole(engine, part, voice));
+  return sounds.length === 1 ? sounds[0]! : joinWithPauses(sounds, engine.sampleRate);
+}
+
+const sayWhole = async (engine: SpeechEngine, text: string, voice: CastVoice) =>
+  changeVoice(await engine.speak(text, voice), engine.sampleRate, voice);
+
+/**
+ * Makes one line's sound, fitted to its time. A line whose pauses would take it past what speeding
+ * up can fit is said without them, so a pause never costs a line made here its end. A recording has
+ * its pauses already (`LineCache.prepare`), so that one can, if its block is shortened enough.
+ */
 export async function makeLine(engine: SpeechEngine, line: Line): Promise<Float32Array> {
-  const plain = await engine.speak(line.text, line.voice);
-  const changed = changeVoice(plain, engine.sampleRate, line.voice);
-  return fitToTime(changed, engine.sampleRate, line.seconds);
+  let said = await sayLine(engine, line);
+  const most = line.seconds * FIT_MAX_SPEED * engine.sampleRate;
+  if (said.length > most && pausedParts(line.text).length > 1)
+    said = await sayWhole(engine, line.text, line.voice);
+  return fitToTime(said, engine.sampleRate, line.seconds);
 }
 
 /**
