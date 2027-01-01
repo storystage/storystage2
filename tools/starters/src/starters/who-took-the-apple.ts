@@ -211,7 +211,10 @@ export const whoTookTheApple: StarterSpec = {
       arcPart: 'end',
       objects: [
         ...kitchen,
-        ...suspects,
+        ...suspects.map((s): ObjectSpec =>
+          // Beside the cook, so it's in the last shot, where the viewer clicks each suspect.
+          s.name === 'cat' ? { ...s, at: [-0.2, 0, 2.2], turn: 190 } : s,
+        ),
         { name: 'apple', model: APPLE, class: 'Prop', at: [-2.85, 0, 3.3], turn: 180 },
         { name: 'autumn', model: AUTUMN, class: 'Quadruped', at: [-2.3, 0, 2.5], turn: 150 },
         { name: 'cook', model: COOK, class: 'Biped', at: [-1.1, 0, 2.6], turn: 200 },

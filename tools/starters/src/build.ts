@@ -35,9 +35,11 @@ import {
   withMarkerFields,
   SOUND_LINES,
   withSceneCues,
+  withSceneStop,
   type FilmKind,
   type Frame,
   type MusicCue,
+  type SoundStop,
   type Production,
   type SceneId,
   type ScriptLine,
@@ -166,8 +168,10 @@ export interface BackdropSpec {
 /**
  * A background sound that repeats quietly from the scene's start, and through the scenes after it
  * until another starts: `length` is the shelf's own, in seconds (`plans.test.ts` checks it).
+ * Choose a `volume` that leaves it at least 12 dB(A) under each spoken line, as the app turns it
+ * down by 8 dB while anyone speaks. Birdsong is high, where the ear is keenest, so it needs less.
  */
-export const allAlong = (sound: string, length: number, volume = 0.8): MusicCue => ({
+export const allAlong = (sound: string, length: number, volume: number): MusicCue => ({
   sound,
   start: 0,
   from: 0,
@@ -198,6 +202,8 @@ export interface SceneSpec {
   readonly music?: readonly MusicCue[];
   /** Background sounds, on their own line of the Sound view: see `allAlong`. */
   readonly background?: readonly MusicCue[];
+  /** Silences, early in this scene, the background sound that an earlier scene carries on. */
+  readonly backgroundStop?: SoundStop;
   readonly variables?: readonly {
     name: string;
     type: 'Number' | 'WholeNumber' | 'Text' | 'Boolean';
@@ -301,6 +307,7 @@ export function toCode(
       };
       delete (bare as { music?: unknown }).music;
       delete (bare as { background?: unknown }).background;
+      delete (bare as { backgroundStop?: unknown }).backgroundStop;
       return bare;
     }),
   };
@@ -1126,6 +1133,8 @@ export function buildStarter(spec: StarterSpec): Production {
   for (const scene of spec.scenes)
     for (const line of SOUND_LINES)
       if (scene[line]?.length) p = withSceneCues(p, ids.get(scene.name)!, line, scene[line]);
+  for (const { name, backgroundStop } of spec.scenes)
+    if (backgroundStop) p = withSceneStop(p, ids.get(name)!, 'background', backgroundStop);
 
   // An event for the viewer does nothing in a linear film (0097).
   if (!isInteractive(p) && hasInteractiveBlocks(p.program))

@@ -11,7 +11,7 @@
  * the same in each scene.
  */
 import { backstageId } from '@storystage/story-api';
-import { call, voiced, type ObjectSpec, type StarterSpec } from '../build.ts';
+import { allAlong, call, voiced, type ObjectSpec, type StarterSpec } from '../build.ts';
 
 const OWL = backstageId('vuena/Flyer/owl');
 const CAT = backstageId('vuena/Quadruped/cat');
@@ -86,6 +86,8 @@ export const owlAndTheKey: StarterSpec = {
     {
       name: 'find',
       heading: 'The tree, morning',
+      // The birdsong of Granny's Visitor: nobody speaks for the first 7 seconds.
+      background: [allAlong('freesound/Effect/woodland-by-day', 27.052, 0.35)],
       arcPart: 'beginning',
       objects: [
         ...forest,
