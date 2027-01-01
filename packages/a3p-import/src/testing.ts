@@ -4,7 +4,7 @@
  *
  * `encodeAlice` writes a decoded graph back as Alice's XML, the inverse of `decodeAlice`, and
  * `aliceArchive` packs it as an `.a3p`. `smallAliceWorld` is one small world that imports with a
- * gap of each common kind: a stand-in, a colour Alice mixed and a block left out.
+ * gap of each common kind: a stand-in, a size of 0 and a block left out.
  */
 import { writeArchive } from '@storystage/production';
 import {
@@ -160,9 +160,9 @@ export function ridingAliceWorld(): Uint8Array {
 /**
  * A small Alice world, `Scene`: a camera, the ground and a cat, sized in the set-up, and a
  * `myFirstMethod` where the cat says "Hello", turns left a quarter, moves forward 2 m and is
- * painted a colour Alice mixed.
+ * painted a colour Alice mixed, which comes in as it is, then resized to 0.
  * Imported with no Backstage models it reports three gaps: the cat as a stand-in (`model`), the
- * colour Alice mixed (`value`), and Alice's set color id, left out (`block`).
+ * size of 0, which StoryStage has none of (`value`), and Alice's set color id, left out (`block`).
  */
 export function smallAliceWorld(): Uint8Array {
   const catType = userType('Cat', javaType('SQuadruped'));
@@ -187,6 +187,7 @@ export function smallAliceWorld(): Uint8Array {
       ]),
     ),
     statement(invoke(on(cat), javaMethod('SModel', 'setPaint'), [color(0.3, 0.6, 0.2)])),
+    statement(invoke(on(cat), javaMethod('SModel', 'resize'), [num(0)])),
     statement(invoke(on(cat), javaMethod('SMarker', 'setColorId'), [num(1)])),
   ];
   return aliceArchive(world([camera, ground, cat], setUp, [method('myFirstMethod', script)]));

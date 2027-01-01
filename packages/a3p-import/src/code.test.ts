@@ -604,7 +604,7 @@ describe('values (spec 19, 5.3)', () => {
   const sky = (c: AliceNode) =>
     statement(invoke(self(), javaMethod('SScene', 'setAtmosphereColor'), [c]));
 
-  it('names Alice’s colours, and a mixed one by the nearest, reported', () => {
+  it('names Alice’s colours, and keeps a mixed one exactly', () => {
     const { built, body } = build([
       sky(constant('Color', 'DARK_GRAY')),
       sky(color(1, 0, 0)),
@@ -613,12 +613,15 @@ describe('values (spec 19, 5.3)', () => {
     ]);
     expect(
       body.map((s) => (s as unknown as { args: { color: { value: string } } }).args.color.value),
-    ).toEqual(['darkGray', 'red', 'gray', 'green']);
-    expect(built.gaps).toEqual([
-      // In the words learners see in the blocks: en-GB.
-      expect.objectContaining({ kind: 'value', why: expect.stringMatching(/nearest, grey,/) }),
-      expect.objectContaining({ kind: 'value', why: expect.stringMatching(/nearest, green,/) }),
+    ).toEqual(['darkGray', 'red', '#807380', '#4d9933']);
+    expect(body).toMatchObject([
+      { args: { color: { kind: 'enum' } } },
+      { args: { color: { kind: 'enum' } } },
+      { args: { color: { kind: 'text' } } },
+      { args: { color: { kind: 'text' } } },
     ]);
+    expect(built.gaps).toEqual([]);
+    expect(valid(built)).toEqual([]);
   });
 
   it('takes the paint off a model Alice paints white, and leaves a stand-in white', () => {

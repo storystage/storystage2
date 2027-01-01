@@ -50,7 +50,7 @@ describe('encodeAlice', () => {
 });
 
 describe('smallAliceWorld', () => {
-  it('is a real .a3p that imports, with a stand-in, a mixed colour and a block left out', () => {
+  it('is a real .a3p that imports, with a stand-in, a size of 0 and a block left out', () => {
     const read = readA3p(smallAliceWorld());
     expect(read).toMatchObject({ ok: true, file: { kind: 'world' } });
     const result = importAliceWorld(smallAliceWorld(), { fileName: 'small.a3p' });

@@ -221,6 +221,8 @@ test('a question takes their place, and gives it back with the focus', async ({ 
   await button('Show buttons').click();
   await button('Play').click();
   await expect(button('Pause')).toBeVisible({ timeout: 30_000 });
+  // Pause shows a moment before the scene starts, and a key pressed until then does nothing.
+  await expect(button('G key')).not.toHaveAttribute('aria-disabled');
   await button('G key').focus();
   await page.keyboard.press('Enter');
   const box = room.getByRole('group', { name: 'Question' });
@@ -574,6 +576,8 @@ test('the space bar on the on-screen Space is one press, let go once', async ({ 
   await button('Show buttons').click();
   await button('Play').click();
   await expect(button('Pause')).toBeVisible({ timeout: 30_000 });
+  // Pause shows a moment before the scene starts, and a key pressed until then does nothing.
+  await expect(button('Space key')).not.toHaveAttribute('aria-disabled');
   await button('Space key').focus();
   await heard(page);
   await page.keyboard.down(' ');
@@ -621,6 +625,9 @@ test('a keyboard alone can steer where the scene’s own events have its keys (s
   await button('Play').focus();
   await page.keyboard.press('Enter');
   await expect(button('Pause')).toBeVisible();
+  // No key steers until the scene starts either, so this waits for its clock.
+  const bar = room.getByRole('slider', { name: /film/i });
+  await expect.poll(async () => Number(await bar.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
   // Up and W are the event's now, so nothing steers.
   await page.keyboard.press('d');
   expect(await told()).toEqual([]);

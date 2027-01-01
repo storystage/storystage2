@@ -26,6 +26,9 @@ export const COLOR_BYTES: Readonly<Record<ColorName, readonly [number, number, n
   brown: [162, 42, 42],
 };
 
+/** Whether words are a colour given by its numbers, `#rrggbb`, as one with no name is. */
+export const isMixedColour = (words: string): boolean => /^#[0-9a-f]{6}$/i.test(words);
+
 /** The colour name for a `#rrggbb`, if it's one of Alice's exactly. */
 export function colorName(rrggbb: string): ColorName | null {
   const hex = rrggbb.toLowerCase();
