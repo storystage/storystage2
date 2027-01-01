@@ -72,7 +72,7 @@ So one number each is enough: `ObjectState.jointPlaces`, how far a joint is from
 - **A film just imported must never fail its own check.** So the import leaves out a joint beyond 10 metres, or one whose place isn't three finite numbers. Those keep their line in the report.
 - **The import** fills it for a joint more than 5 cm from where the model's size puts it. That's today's limit for the report. Smaller differences come from models Alice stretched: 24 of the 90 models posed in the worlds have one.
 - It fills only joints in the model's own list, so the Pose panel can show each one and put it back.
-- It works on Alice's own models only. A pose on a model that took another's place stays in the report, as it does now.
+- It works on Alice's own models only. How far somebody's joints were moved doesn't come in for a model that took another's place. Their turns do (section 2.5).
 - A third world moved two parts of a prop, a wagon. A prop has no joints here, so they stay where the model has them, and the report doesn't say so today. The import will say it.
 - The report's line, "Some joints were moved in Alice's scene editor", goes for those that came in.
 
@@ -124,7 +124,11 @@ The import marks those objects: `SceneObjectSetup.jointAxes: 'alice'` ([spec 03]
 
 - **It's for blocks:** a joint's turn, roll and move by its own axes, and what "as seen by" and "orient to" read of a joint. A pose (`joints`), a place (`jointPlaces`) and a move that goes straight stay as they are.
 - **The mark does nothing on a model that goes by these axes already.** The stage tells by the elbows and knees. So "Choose another model" can keep it.
-- **The import's poses use the same table:** `turnsToAlices`, from `@storystage/stage/standing`, gives each joint's turn from a model's axes to Alice's.
+- **The import marks** every person who isn't one of Alice's own models, and a labelled stand-in for one, which may be given a model later.
+- **The import's poses use the same table** (S6): `poseFromAlice`, from `@storystage/stage/standing`, works out `joints` for somebody in a Sims 2 person's place. Alice saves only the joints that were turned, each as it lies within the joint above, so each points as it did there, and the rest stay as we stand people.
+  - The root of The Sims 2's people is a quarter turn back from the whole person, which Alice's own isn't. The joints saved in worlds people made show it.
+  - A wrist and its hand are one joint here, so both turns go on it.
+  - A finger or mouth our model hasn't got stays in the report.
 - **A film without the mark** is drawn as before, and does no more work.
 
 ## 3. In the editors

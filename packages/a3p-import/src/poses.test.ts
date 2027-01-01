@@ -54,10 +54,12 @@ function imported(
   model = 'alice/Biped/witch',
   places: Record<string, Vec3> = {},
   cls = 'Biped',
+  own = true,
 ) {
   const other = gapOf('the fog');
   const poses = Object.entries(posed).map(([object, turns]) => ({
     object,
+    own,
     turns: new Map(Object.entries(turns)),
     gap: Object.keys(turns).length > 0 ? gapOf(`${object}’s pose`) : null,
     places: new Map(Object.entries(places)),
@@ -310,5 +312,81 @@ describe('withPoses', () => {
     const backstage = vi.fn(() => Promise.resolve(null));
     near(jointsOf(await withPoses(own, backstage))?.['neck'], about('x', 20));
     expect(backstage).not.toHaveBeenCalled();
+  });
+});
+
+describe('somebody in a Sims 2 person’s place (spec 25)', () => {
+  const ours = 'makehuman/Biped/p29';
+  const file = new Uint8Array([1, 2, 3]);
+  const world = (turns: Record<string, Quat>, model = ours, cls = 'Biped') =>
+    imported({ sam: turns }, model, {}, cls, false);
+  const J = (name: string) => name as JointName;
+
+  it('asks the stage, with each joint’s turn the way round StoryStage has it', async () => {
+    const pose = vi.fn(() =>
+      Promise.resolve(
+        new Map([
+          [J('leftLowerArm'), about('x', 30)],
+          [J('hips'), WHOLE],
+        ]),
+      ),
+    );
+    const bytes = vi.fn(() => Promise.resolve(file));
+    const turns = {
+      LEFT_ELBOW: about('x', 40),
+      // The root they hang from is a quarter turn back in The Sims 2's people.
+      PELVIS_LOWER_BODY: about('x', -180),
+      // A wrist and its hand are one joint here, whichever Alice wrote first.
+      LEFT_HAND: about('y', 20),
+      LEFT_WRIST: about('y', 30),
+      RIGHT_HAND: about('y', 25),
+    };
+    const got = await withPoses(world(turns), bytes, undefined, pose);
+    expect(bytes).toHaveBeenCalledWith(ours);
+    const [given, cls, saved] = pose.mock.calls[0] as unknown as [
+      Uint8Array,
+      string,
+      ReadonlyMap<string, { turn: Quat; onItself?: boolean }>,
+    ];
+    expect([given, cls]).toEqual([file, 'Biped']);
+    expect([...saved.keys()].sort()).toEqual(['hips', 'leftHand', 'leftLowerArm', 'rightHand']);
+    near(saved.get('leftLowerArm')!.turn, about('x', -40));
+    near(saved.get('hips')!.turn, about('x', 90));
+    near(saved.get('leftHand')!.turn, about('y', 50));
+    near(saved.get('rightHand')!.turn, about('y', 25));
+    expect([...saved].filter(([, t]) => t.onItself).map(([joint]) => joint)).toEqual(['rightHand']);
+    // A joint that isn't turned isn't saved. Two couldn't come, so the report still says something.
+    expect(Object.keys(jointsOf(got)!)).toEqual(['leftLowerArm']);
+    expect(got.report.gaps.map((g) => g.what)).toEqual(['the fog', 'sam’s pose']);
+    expect(got.report.gaps[1]!.why).toMatch(/some of those turns couldn’t come across/);
+  });
+
+  it('leaves the report once the whole pose is in', async () => {
+    const pose = () => Promise.resolve(new Map([[J('head'), about('x', 30)]]));
+    const got = await withPoses(
+      world({ HEAD: about('x', 9) }),
+      () => Promise.resolve(file),
+      undefined,
+      pose,
+    );
+    near(jointsOf(got)!['head'], about('x', 30));
+    expect(got.report.gaps.map((g) => g.what)).toEqual(['the fog']);
+  });
+
+  it('stays as it was, and in the report, where the pose can’t be worked out', async () => {
+    const turns = { HEAD: about('x', 9) };
+    const read = () => Promise.resolve(file);
+    const pose = vi.fn(() => Promise.resolve(new Map([[J('head'), about('x', 30)]])));
+    for (const got of [
+      await withPoses(world(turns), read),
+      await withPoses(world(turns), read, undefined, () => Promise.reject(new Error('no'))),
+      await withPoses(world(turns), () => Promise.resolve(null), undefined, pose),
+      // Only a person has these joints: a flying saucer has others.
+      await withPoses(world(turns, 'poly/Transport/ufo', 'Transport'), read, undefined, pose),
+    ]) {
+      expect(jointsOf(got)).toBeUndefined();
+      expect(got.report).toEqual(world(turns).report);
+    }
+    expect(pose).not.toHaveBeenCalled();
   });
 });

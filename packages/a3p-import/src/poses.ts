@@ -192,11 +192,19 @@ export type Posed = (
 /** A turn in Alice's axes, where forwards is -Z, in StoryStage's, where it's +Z. */
 const facingFront = ({ x, y, z, w }: Quat): Quat => ({ x: -x, y, z: -z, w });
 
+/**
+ * How the root of The Sims 2's people is turned in Alice: a quarter turn back, so that its forward is
+ * up. The root of Alice's own goes as the whole person does. The worlds people made tell it: the
+ * joints saved there are up the back along forward, and a straight back isn't turned within its root.
+ */
+const SIMS_ROOT: Quat = { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 };
+
 /** A posed person's turns, as `Posed` takes them. A wrist and its hand are one joint here. */
 function forOurs(turns: AlicePose['turns']): Parameters<Posed>[2] {
   const out = new Map<JointName, { turn: Quat; onItself?: boolean }>();
   for (const [alice, q] of turns) {
-    const turn = facingFront(q);
+    const onRoot = alice === 'PELVIS_LOWER_BODY' || alice === 'SPINE_BASE';
+    const turn = facingFront(onRoot ? then(SIMS_ROOT, q) : q);
     const wrist = /^(LEFT|RIGHT)_HAND$/.test(alice) ? alice.replace('HAND', 'WRIST') : null;
     const above = wrist && turns.get(wrist);
     const joint = jointFromAlice('biped', alice);

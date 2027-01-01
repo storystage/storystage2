@@ -18,7 +18,7 @@ import {
   type Vec3,
 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
-import { aliceJoints } from './alice-joints.ts';
+import { aliceJoints, posedAsAlice, type AliceTurn } from './alice-joints.ts';
 import { axisTurns, conjugate, mul, rotate, sub, unit, v } from './math.ts';
 import { parentsOf } from './moved-joints.ts';
 import { cmd } from './testing/conformance.ts';
@@ -338,5 +338,77 @@ describe('blocks that read which way a joint goes', () => {
         'axes',
         joint,
       );
+  });
+});
+
+describe('a pose Alice saved of somebody who has one of our models', () => {
+  const rest = body(1);
+  const turns = odd(rest);
+  /** As a model's own are: what each joint it has hangs from, of those it has. */
+  const parents = new Map(
+    [...rest.keys()].map((joint) => {
+      let above = PARENTS.get(joint) ?? null;
+      while (above && !rest.has(above)) above = PARENTS.get(above) ?? null;
+      return [joint, above] as const;
+    }),
+  );
+  const alices = aliceJoints(rest, turns, parents)!;
+  /** How far the stage's own way of standing is from rest, at some joints. */
+  const back = new Map([
+    [J('leftUpperArm'), axisTurns(v(1, 0, 0), 0.1)],
+    [J('leftLowerArm'), axisTurns(v(0, 0, 1), 0.07)],
+    [J('spine'), axisTurns(v(0, 1, 0), 0.05)],
+  ]);
+  /** Which way a joint's axes are turned in the end, in the model's. */
+  const axes = (joint: JointName, pose: ReadonlyMap<JointName, Quat>): Quat => {
+    const above = parents.get(joint) ?? null;
+    const own = mul(above ? conjugate(turns.get(above)!) : IDENTITY.rotation, turns.get(joint)!);
+    const stands = mul(own, conjugate(back.get(joint) ?? IDENTITY.rotation));
+    const now = mul(stands, pose.get(joint) ?? IDENTITY.rotation);
+    return above ? mul(axes(above, pose), now) : now;
+  };
+  const inAlice = (joint: JointName, pose: ReadonlyMap<JointName, Quat>) =>
+    mul(axes(joint, pose), alices.get(joint)!);
+  const same = (a: Quat, b: Quat) =>
+    expect(Math.abs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w)).toBeCloseTo(1, 9);
+  const turn = (by: number): AliceTurn => ({ turn: axisTurns(unit(v(1, by, 0.3))!, by) });
+  const posed = (saved: ReadonlyMap<JointName, AliceTurn>) =>
+    posedAsAlice(saved, alices, turns, parents, back);
+
+  it('has each joint turned within the one above it as it was in Alice', () => {
+    const joints = ['leftUpperArm', 'leftLowerArm', 'leftHand', 'rightUpperLeg', 'head'].map(J);
+    const saved = new Map(joints.map((joint, i) => [joint, turn(0.11 + i / 20)]));
+    const pose = posed(saved);
+    expect([...pose.keys()].sort()).toEqual([...joints].sort());
+    for (const joint of joints) {
+      const above = inAlice(parents.get(joint)!, pose);
+      same(inAlice(joint, pose), mul(above, saved.get(joint)!.turn));
+    }
+  });
+
+  it('turns the hips and the back each by the whole person, as both hang from it in Alice', () => {
+    const saved = new Map([
+      [J('spine'), turn(0.2)],
+      [J('hips'), turn(0.13)],
+    ]);
+    const pose = posed(saved);
+    for (const [joint, { turn }] of saved) same(inAlice(joint, pose), turn);
+    // The hips alone leave the back where it stood.
+    const sat = posed(new Map([[J('hips'), turn(0.13)]]));
+    same(axes(J('spine'), sat), axes(J('spine'), new Map()));
+    expect(Math.abs(sat.get(J('spine'))!.w)).toBeLessThan(0.99);
+  });
+
+  it('turns a joint from where it is when it’s told to, and leaves out one it hasn’t got', () => {
+    const hand = J('leftHand');
+    const by = turn(0.1).turn;
+    const pose = posed(
+      new Map([
+        [hand, { turn: by, onItself: true }],
+        [J('jaw'), turn(0.1)],
+      ]),
+    );
+    expect([...pose.keys()]).toEqual([hand]);
+    same(inAlice(hand, pose), mul(inAlice(hand, new Map()), by));
   });
 });
