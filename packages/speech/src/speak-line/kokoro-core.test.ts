@@ -69,7 +69,7 @@ describe('KokoroCore.phonemes: apostrophes', () => {
   it.each(['american', 'british'] as const)('says I’ll, not ill, in an %s voice', (accent) => {
     expect(k.phonemes('I’ll', accent)).toBe('ˈIl');
     for (const word of ["I'll", "don't", "we'll", "penguin's", "witch's", "aren't", "Ziggy's"])
-      expect(k.phonemes(word.replace("'", '’'), accent), word).toBe(k.phonemes(word, accent));
+      expect(k.phonemes(word.replaceAll("'", '’'), accent), word).toBe(k.phonemes(word, accent));
   });
 
   it('finds a word with a single quote on it', () => {
@@ -91,6 +91,43 @@ describe('KokoroCore.phonemes: apostrophes', () => {
 
   it('leaves the line itself alone, for its captions', () => {
     expect(k.parts('I’ll go.', 'british')).toEqual(['I’ll go.']);
+  });
+});
+
+/**
+ * The common contractions, as the CMU dictionary has them, then the words some of them are without
+ * their apostrophe ("ill", "were"), which is what a curly one used to find.
+ */
+const CONTRACTIONS = `
+  I'LL=ˈIl YOU'LL=jˈul HE'LL=hˈil SHE'LL=ʃˈil IT'LL=ˈɪtəl WE'LL=wˈil THEY'LL=ðˈɛl I'M=ˈIm
+  YOU'RE=jˈʊɹ WE'RE=wˈiɹ THEY'RE=ðˈɛɹ HE'S=hˈiz SHE'S=ʃˈiz IT'S=ˈɪts THAT'S=ðˈæts
+  WHAT'S=wˈʌts WHO'S=hˈuz WHERE'S=wˈɛɹz THERE'S=ðˈɛɹz HERE'S=hˈɪɹz LET'S=lˈɛts DON'T=dˈOnt
+  DOESN'T=dˈʌzənt DIDN'T=dˈɪdənt CAN'T=kˈænt WON'T=wˈOnt WOULDN'T=wˈʊdənt COULDN'T=kˈʊdənt
+  SHOULDN'T=ʃˈʊdənt ISN'T=ˈɪzənt AREN'T=ˈɑɹənt WASN'T=wˈɑzənt WEREN'T=wˈɜɹənt
+  HAVEN'T=hˈævənt HASN'T=hˈæzənt HADN'T=hˈædənt MUSTN'T=mˈʌsənt NEEDN'T=nˈidənt I'VE=ˈIv
+  YOU'VE=jˈuv WE'VE=wˈiv THEY'VE=ðˈAv COULD'VE=kˈʊdəv SHOULD'VE=ʃˈʊdəv WOULD'VE=wˈʊdəv
+  I'D=ˈId YOU'D=jˈud HE'D=hˈid SHE'D=ʃˈid WE'D=wˈid THEY'D=ðˈAd ILL=ˈɪl HELL=hˈɛl
+  SHELL=ʃˈɛl WELL=wˈɛl IM=ˈɪm WERE=wˈɜɹ ITS=ˈɪts WHATS=wəts LETS=lˈɛts CANT=kˈænt
+  WONT=wˈOnt ARENT=ˈɑɹənt ID=ˈɪd SHED=ʃˈɛd WED=wˈɛd
+`
+  .trim()
+  .split(/\s+/)
+  .map((entry) => entry.split('=') as [string, string]);
+
+describe('the common contractions', () => {
+  const k = new KokoroCore(
+    { tokenizer, dictionary: CONTRACTIONS.map((c) => c.join('\t')).join('\n'), rp: '' },
+    { run: async () => new Float32Array() },
+    async () => new Float32Array(),
+  );
+  const words = CONTRACTIONS.filter(([word]) => word.includes("'"));
+
+  it('are more than 50', () => expect(words.length).toBeGreaterThan(50));
+
+  it.each(words)('%s is the same with a curly apostrophe', (word, sound) => {
+    const curly = word.toLowerCase().replaceAll("'", '’');
+    expect(k.phonemes(curly, 'american')).toBe(sound);
+    expect(k.phonemes(curly, 'british')).toBe(k.phonemes(word, 'british'));
   });
 });
 
