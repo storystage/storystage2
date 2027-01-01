@@ -414,6 +414,7 @@ export function checkSceneShape(v: unknown, where: string, options: ShapeOptions
       'vehicle',
       'joints',
       'jointPlaces',
+      'jointAxes',
       'light',
       'text',
     );
@@ -450,6 +451,10 @@ export function checkSceneShape(v: unknown, where: string, options: ShapeOptions
       if (o.frontPicture === undefined || o.class === 'Billboard')
         s.fail(join(p, k), 'should be only on a shape with a picture');
     }
+    // Whose axes its joints' blocks go by (format 1.21.0). Whether the model has others is the stage's
+    // to know. A newer film's own value is let in, and means nothing here.
+    if (o.jointAxes !== undefined && s.string(o.jointAxes, join(p, 'jointAxes')) && !s.newer)
+      s.oneOf(o.jointAxes, join(p, 'jointAxes'), ['alice']);
     if (o.vehicle !== undefined) s.stringOrNull(o.vehicle, join(p, 'vehicle'));
     if (o.light !== undefined) {
       lightChange(s, o.light, join(p, 'light'));
