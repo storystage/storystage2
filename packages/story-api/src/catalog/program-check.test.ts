@@ -211,7 +211,8 @@ describe('blocks', () => {
   it('takes a light’s duration, as a film from Alice can have, and no other detail', () => {
     for (const name of ['setFromAboveLightColor', 'setFromBelowLightColor']) {
       const light = call(self(), name, { color: choice('Color', 'blue') });
-      const timed = (details: Record<string, Expression>) => check([{ ...light, details } as Statement]);
+      const timed = (details: Record<string, Expression>) =>
+        check([{ ...light, details } as Statement]);
       expect(timed({ duration: num(0) }), name).toEqual([]);
       expect(timed({ duration: text('soon') }), name).toHaveLength(1);
       expect(timed({ volume: num(1) }), name).toHaveLength(1);
