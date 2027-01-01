@@ -40,8 +40,10 @@ describe('the starters’ recorded lines', () => {
   it.each(films)('$name hurries none of them by more than 15%', ({ lines }) => {
     const hurried = lines.filter((l) => {
       const file = lineUrl(l, recorded);
-      // The recordings are 48 kb/s throughout, so a file's size gives its length.
-      return file !== null && statSync(join(RECORDED, file)).size / 6000 > l.seconds * 1.15;
+      if (file === null) return false;
+      // The recordings are 48 kb/s throughout, so a file's size gives its length, less about 400
+      // bytes that hold no sound.
+      return (statSync(join(RECORDED, file)).size - 400) / 6000 > l.seconds * 1.15;
     });
     expect(hurried.map((l) => l.text)).toEqual([]);
   });
