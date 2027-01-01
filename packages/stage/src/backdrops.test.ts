@@ -61,6 +61,23 @@ describe('backdrops', () => {
     expect(template('grass').ground?.opacity).toBe(1);
   });
 
+  it("lets a film clear a ground, or make water solid, and leaves a room's floor", () => {
+    const ground = (id: string, groundOpacity?: number) => {
+      const { backdrop } = BACKDROP_TEMPLATES.find((t) => t.id === id)!;
+      return resolveBackdrop({
+        ...backdrop,
+        ...(groundOpacity === undefined ? {} : { groundOpacity }),
+      }).ground!;
+    };
+    expect(ground('grass', 0.3)).toEqual({ ...ground('grass'), opacity: 0.3, left: 0.3 });
+    expect(ground('grass', 0).opacity).toBe(0);
+    expect(ground('seaSurface', 1)).toMatchObject({ opacity: 1, left: 1 });
+    expect(ground('seaSurface', 0.35)).toMatchObject({ opacity: 0.35, left: 0.5 });
+    expect(ground('seaSurface').left).toBeUndefined();
+    expect(ground('room', 0.3)).toEqual(ground('room'));
+    expect(resolveBackdrop({ groundOpacity: 0.3 }).ground).toBeNull();
+  });
+
   it('gives the room walls and a ceiling', () => {
     expect(template('room').ground?.room).toBeDefined();
     expect(template('grass').ground?.room).toBeUndefined();
@@ -68,6 +85,19 @@ describe('backdrops', () => {
     expect(rooms).toEqual(['room']);
     for (const backdrop of [{}, { ground: backstageId('storystage/Ground/nonesuch') }])
       expect(isRoom(backdrop)).toBe(false);
+  });
+
+  it('opens the room, and nothing else, when its film says so', () => {
+    const room = backstageId('storystage/Ground/room');
+    const grass = backstageId('storystage/Ground/grass');
+    expect(resolveBackdrop({ ground: room, roomOpen: true }).ground?.room?.open).toBe(true);
+    for (const closed of [{}, { roomOpen: false }])
+      expect(resolveBackdrop({ ground: room, ...closed })).toEqual(
+        resolveBackdrop({ ground: room }),
+      );
+    expect(resolveBackdrop({ ground: grass, roomOpen: true })).toEqual(
+      resolveBackdrop({ ground: grass }),
+    );
   });
 
   it('says whether a camera is in the room, a new scene’s included (#1242)', () => {

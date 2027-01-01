@@ -46,3 +46,14 @@ export const ALICE_GROUNDS: Readonly<Record<string, BackstageId>> = {
   WATER: ground('water'),
   WOOD: ground('wood'),
 };
+
+/**
+ * How solid each of those you can see into is, from 0 to 1, in Alice as on the stage. Alice's own
+ * sea and swamp worlds write it down, though it's how those grounds are.
+ */
+export const ALICE_CLEAR_GROUNDS: Readonly<Record<string, number>> = {
+  ICE: 0.7,
+  OCEAN: 0.7,
+  OCEAN_NIGHT: 0.5,
+  SWAMP: 0.7,
+};
