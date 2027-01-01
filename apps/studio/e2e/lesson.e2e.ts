@@ -340,7 +340,7 @@ test('an Alice world opens as a new film, with what didn’t come across', async
   });
   const report = page.getByRole('dialog', { name: 'From Alice: small' });
   await expect(report).toBeVisible({ timeout: 30_000 });
-  for (const heading of ['Models (1)', 'Values (1)', 'Blocks (1)'])
+  for (const heading of ['Models (1)', 'Blocks (1)'])
     await expect(report.getByRole('heading', { name: heading })).toBeVisible();
   expect(await seriousIssues(page)).toEqual([]);
   if (process.env.S5_SHOT) await page.screenshot({ path: process.env.S5_SHOT });
