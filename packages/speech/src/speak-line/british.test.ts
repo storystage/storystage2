@@ -20,6 +20,14 @@ describe('toBritish', () => {
     ['easy', 'ˈizi', 'ˈiːzi'],
     ['food', 'fˈud', 'fˈuːd'],
     ['fire', 'fˈIɹ', 'fˈIə'],
+    // The r stays when a vowel follows, stress mark or not.
+    ['around', 'ɜɹˈWnd', 'əɹˈWnd'],
+    ['giraffe', 'ʤɜɹˈæf', 'ʤəɹˈaf'],
+    ['kangaroo', 'kˌæŋɡɜɹˈu', 'kˌaŋɡəɹˈuː'],
+    ['tomorrow', 'təmˈɑɹˌO', 'təmˈɒɹˌQ'],
+    ['hooray', 'hʊɹˈA', 'hʊɹˈA'],
+    ['memory', 'mˈɛmɜɹi', 'mˈɛməɹi'],
+    ['over and', 'ˈOvɜɹ ənd', 'ˈQvə ənd'],
   ])('%s: %s → %s', (_, us, gb) => expect(toBritish(us)).toBe(gb));
 
   it('uses only the British voices’ phonemes', () => {
