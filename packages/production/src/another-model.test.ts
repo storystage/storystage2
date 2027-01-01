@@ -454,6 +454,12 @@ describe('changeModel', () => {
     expect(done(exampleProduction()).losesPlaces).toBe(false);
   });
 
+  it('keeps whose axes the joints’ blocks go by, as the blocks stay (spec 25)', () => {
+    const p = withSetup(exampleProduction(), { jointAxes: 'alice' });
+    expect(objectOf(done(p).step.production).jointAxes).toBe('alice');
+    expect(objectOf(done(exampleProduction()).step.production)).not.toHaveProperty('jointAxes');
+  });
+
   it('names a block that moves a joint the new model hasn’t got, as one that turns it', () => {
     const p = exampleProduction();
     const move = (name: string) =>
