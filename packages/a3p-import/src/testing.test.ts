@@ -50,7 +50,7 @@ describe('encodeAlice', () => {
 });
 
 describe('smallAliceWorld', () => {
-  it('is a real .a3p that imports, with a stand-in, a mixed colour and a block left out', () => {
+  it('is a real .a3p that imports, with a stand-in, a size of 0 and a block left out', () => {
     const read = readA3p(smallAliceWorld());
     expect(read).toMatchObject({ ok: true, file: { kind: 'world' } });
     const result = importAliceWorld(smallAliceWorld(), { fileName: 'small.a3p' });
@@ -62,8 +62,8 @@ describe('smallAliceWorld', () => {
         model: { standIn: 'Abyssinian cat', size: { x: 0.5, y: 0.6, z: 1.2 } },
       }),
     ]);
-    expect(result.report.counts).toMatchObject({ model: 1, block: 1 });
-    expect(result.report.gaps).toHaveLength(2);
+    expect(result.report.counts).toMatchObject({ model: 1, value: 1, block: 1 });
+    expect(result.report.gaps).toHaveLength(3);
   });
 
   it('saves and opens again unchanged', () => {

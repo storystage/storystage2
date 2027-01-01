@@ -111,6 +111,26 @@ describe('a choice with pictures', () => {
     }
   });
 
+  it('asks for a paint Alice mixed too, and for no other words', () => {
+    const PAINT = nodeId('pcpval');
+    const painted = (value: string) =>
+      applyEdits(program(), [
+        {
+          kind: 'setArgument',
+          node: nodeId('pcrcol'),
+          slot: 'args',
+          param: 'paint',
+          value: { id: PAINT, kind: 'text', value },
+          label: '',
+        },
+      ]);
+    expect(picturedChoice(painted('#006edb'), PAINT, undefined)).toEqual({
+      place: { kind: 'value', node: 'pcrcol', slot: 'args', param: 'paint' },
+      current: 'mixed blue',
+    });
+    expect(picturedChoice(painted('blueish'), PAINT, undefined)).toBeNull();
+  });
+
   it('opens Blockly’s own drop-down only when the shared menu isn’t opened', () => {
     const p = program();
     ws = new Blockly.Workspace();

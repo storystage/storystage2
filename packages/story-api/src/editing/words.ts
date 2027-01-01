@@ -198,6 +198,14 @@ function typeWantedAt(program: Program, id: NodeId): TypeRef | null {
       // One of a list's items, of the list's own item type: a list of sounds (S4's review).
       wanted = at.slot === 'items' ? holder.of : null;
       break;
+    case 'return':
+      // What the method it's in gives back.
+      for (let up = index.get(holder.id); up; up = up.parent ? index.get(up.parent) : undefined)
+        if (up.node.kind === 'method') {
+          wanted = up.node.returns;
+          break;
+        }
+      break;
   }
   return wanted;
 }
