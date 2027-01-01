@@ -7,6 +7,9 @@
  * made live, or read in the browser's voice, until the recordings are made again.
  */
 import type { CastVoice } from '@storystage/speech';
+import { recordingKey } from '../speech/recordingKey.ts';
+
+export { recordingKey };
 
 const FILES = import.meta.glob<string>('./voice/*/*.mp3', {
   query: '?url',
@@ -20,23 +23,6 @@ const FILES = import.meta.glob<string>('./voice/*/*.mp3', {
  */
 export const LEARN_SPEED = 0.85;
 export const learnVoice = (woman: CastVoice): CastVoice => ({ ...woman, speed: LEARN_SPEED });
-
-/** FNV-1a, 32 bits, as 8 hex digits: enough to tell a few hundred pieces apart. */
-function fnv(text: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h.toString(16).padStart(8, '0');
-}
-
-/** A piece's name: its words and everything about the voice that changes its sound. */
-export function recordingKey(piece: string, voice: CastVoice): string {
-  return fnv(
-    JSON.stringify([piece, voice.accent, voice.base, voice.pitch, voice.formant, voice.speed]),
-  );
-}
 
 /** Where a piece's recording is served, if it has one. */
 export function recordingUrl(

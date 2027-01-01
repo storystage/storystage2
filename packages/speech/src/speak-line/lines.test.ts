@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   LineCache,
   LinePlayer,
+  NOT_RECORDED,
   lineKey,
   lineSeconds,
   type AudioOut,
@@ -77,6 +78,79 @@ describe('LineCache', () => {
     expect(cache.size).toBe(1);
     expect(cache.get(line('Hello.'))).toBeUndefined();
     expect(f.asked).toEqual(['bf_emma: Hello.', 'bm_george: Hello.']);
+  });
+
+  describe('with lines recorded ahead', () => {
+    const LEVEL = 0.25;
+    /** A recording, `seconds` long, for these words alone. */
+    const recordings = (words: readonly string[], seconds = 1) => {
+      const asked: string[] = [];
+      const get = async (l: Line, rate: number) => {
+        asked.push(l.text);
+        return words.includes(l.text) ? new Float32Array(seconds * rate).fill(LEVEL) : null;
+      };
+      return { get, asked };
+    };
+
+    it('uses them, and never asks the engine for one', async () => {
+      const f = fakeEngine();
+      const cache = new LineCache(f.engine, recordings(['Hello.', 'Goodbye.']).get);
+      let made = 0;
+      expect(await cache.prepare([line('Hello.'), line('Goodbye.')], () => made++)).toEqual([]);
+      expect(cache.get(line('Hello.'))![0]).toBe(LEVEL);
+      expect([cache.size, made]).toEqual([2, 2]);
+      expect(f.asked).toEqual([]);
+    });
+
+    it('has the engine make the others, and one whose recording fails', async () => {
+      const f = fakeEngine();
+      const cache = new LineCache(f.engine, async (l, rate) => {
+        if (l.text === 'Broken.') throw new Error('no');
+        return recordings(['Hello.']).get(l, rate);
+      });
+      const all = [line('Broken.'), line('Hello.'), line('New.')];
+      expect(await cache.prepare(all)).toEqual([]);
+      expect(f.asked).toEqual(['bf_emma: Broken.', 'bf_emma: New.']);
+      expect(cache.size).toBe(3);
+    });
+
+    it('fits one to its line’s time, so a changed length keeps the recording', async () => {
+      const f = fakeEngine();
+      const cache = new LineCache(f.engine, recordings(['Hello.'], 3).get);
+      const short = { ...line('Hello.'), seconds: 1.5 };
+      await cache.prepare([line('Hello.')]);
+      await cache.prepare([short]);
+      expect(cache.get(short)!.length).toBe(1.5 * RATE);
+      expect(f.asked).toEqual([]);
+    });
+
+    it('can go by them alone, and says which lines have none', async () => {
+      const f = fakeEngine();
+      const cache = new LineCache(f.engine, recordings(['Hello.']).get);
+      const all = [line('Hello.'), line('New.')];
+      expect(await cache.prepare(all, undefined, { recordedOnly: true })).toEqual([
+        { line: line('New.'), message: NOT_RECORDED },
+      ]);
+      expect(f.asked).toEqual([]);
+      // Once the voices are here, only what's missing is made.
+      expect(await cache.prepare(all)).toEqual([]);
+      expect(f.asked).toEqual(['bf_emma: New.']);
+    });
+
+    it('doesn’t keep one that comes after the code has lost its line', async () => {
+      let give = () => {};
+      const cache = new LineCache(fakeEngine().engine, (l, rate) =>
+        l.text === 'Gone.'
+          ? new Promise((r) => (give = () => r(new Float32Array(rate))))
+          : Promise.resolve(null),
+      );
+      const first = cache.prepare([line('Gone.')]);
+      await cache.prepare([line('Kept.')]);
+      give();
+      await first;
+      expect(cache.get(line('Gone.'))).toBeUndefined();
+      expect(cache.size).toBe(1);
+    });
   });
 
   it('stops making lines the newer code deleted', async () => {
