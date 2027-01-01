@@ -35,8 +35,8 @@ describe('the starters’ recorded lines', () => {
     },
   );
 
-  // The player speeds a line up to fit its block: past this it sounds hurried, and past 1.25 it's cut.
-  // Give such a line more time (`voiced`, tools/starters).
+  // The player speeds a line up to fit its block: past this it sounds hurried, and past 1.25 it's
+  // cut. Give such a line more time (`voiced`, tools/starters).
   it.each(films)('$name hurries none of them by more than 15%', ({ lines }) => {
     const hurried = lines.filter((l) => {
       const file = lineUrl(l, recorded);

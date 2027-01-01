@@ -1,7 +1,7 @@
 /**
  * The Owl and the Key (ages 6 to 8). An owl finds a key in a tree and must decide whether to give
- * it to the cat. Blocks: move to, move toward, walk to, spread and fold wings, place, speak line, think,
- * turn to face, ride on, medium shots, one of the owl and the cat together, fade to black.
+ * it to the cat. Blocks: move to, move toward, walk to, spread and fold wings, place, speak line,
+ * think, turn to face, ride on, medium shots, one of the owl and the cat together, fade to black.
  * Learning: a choice that drives a plot; sequence.
  *
  * Staging: a shot puts the camera in front of the way its first subject faces, and an unturned

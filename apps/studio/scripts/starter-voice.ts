@@ -13,7 +13,8 @@
  *     [--list <file>] [--film <id>]
  *
  * `--list` only writes the lines as JSON, with their voices, lengths and recordings' names, for
- * checking them before they're recorded. `--film` records one starter's lines only. The other options are `learn-voice.ts`'s.
+ * checking them before they're recorded. `--film` records one starter's lines only. The other
+ * options are `learn-voice.ts`'s.
  */
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
