@@ -33,7 +33,7 @@ import { jointFromAlice, skeletonOf, type Skeleton } from '@storystage/backstage
 import { filmKindFor, MARKER_TYPE } from '@storystage/production';
 import {
   CLASS_MAP,
-  COLOR_BYTES,
+  colorName,
   DETAILS,
   DROPPED,
   DROPPED_VALUES,
@@ -49,8 +49,6 @@ import {
   type ApiEntry,
   type EventDef,
 } from '@storystage/story-api';
-import { word } from '@storystage/story-api/editing';
-import { colourNamed } from './colour-name.ts';
 import { listProp, nodeProp, nodesOf, textProp, type AliceNode } from './decode.ts';
 import { sceneStart } from './start.ts';
 import { fitProgram, keepInside, type Inside } from './fit.ts';
@@ -574,7 +572,10 @@ export function buildProgram(
     return null;
   };
 
-  /** A colour Alice made from numbers, as the nearest of the Story API's colours. */
+  /**
+   * A colour Alice made from numbers: by its name if the Story API has one, or else the very colour,
+   * written `#rrggbb` (1 January 2027, from worlds run beside Alice).
+   */
   const nearestColor = (e: AliceNode): Expression | null => {
     const constructor = nodeProp(e, 'constructor');
     if (
@@ -589,15 +590,11 @@ export function buildProgram(
     const bytes = (rgb.slice(0, 3) as number[]).map((x) =>
       Math.round(Math.min(1, Math.max(0, x)) * 255),
     ) as [number, number, number];
-    const best = colourNamed(bytes);
-    if (COLOR_BYTES[best].some((v, i) => v !== bytes[i]))
-      gap({
-        kind: 'value',
-        what: `a colour Alice mixed (${bytes.join(', ')})`,
-        // The colour's name as learners see it in the blocks (en-GB: "dark grey").
-        why: `StoryStage names its colours, so the nearest, ${word(`value.Color.${best}`)}, takes its place.`,
-      });
-    return { id: mint(), kind: 'enum', type: 'Color', value: best };
+    const mixed = `#${bytes.map((x) => x.toString(16).padStart(2, '0')).join('')}`;
+    const name = colorName(mixed);
+    return name
+      ? { id: mint(), kind: 'enum', type: 'Color', value: name }
+      : { id: mint(), kind: 'text', value: mixed };
   };
 
   /** Alice's white, which leaves a model as it was made. */
