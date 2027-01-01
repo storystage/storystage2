@@ -7,6 +7,7 @@
  * smaller or larger vocal tract does, and changes the length; stretching then sets the length
  * without changing the pitch.
  */
+import { level } from './loudness.ts';
 
 /** Reads `input` `factor` times as fast, by linear interpolation: pitch and formants × factor. */
 export function rescale(input: Float32Array, factor: number): Float32Array {
@@ -71,17 +72,21 @@ export interface VoiceShape {
   readonly pitch: number;
   readonly formant: number;
   readonly speed: number;
+  /** Which of Kokoro's voices it is, for its loudness (`loudness.ts`). */
+  readonly base?: string;
 }
 
 /**
  * A changed voice. Pitch and formant move together, by `pitch`: separate formant shifting is
- * for later, so `castVoices` always gives them the same value.
+ * for later, so `castVoices` always gives them the same value. Its loudness is evened out here too,
+ * once: a recording is made of what this returns, and played as it is.
  */
 export function changeVoice(input: Float32Array, sampleRate: number, v: VoiceShape): Float32Array {
-  if (v.pitch === 1 && v.speed === 1) return input;
+  if (v.pitch === 1 && v.speed === 1) return level(input, sampleRate, v.base);
   const shifted = v.pitch === 1 ? input : rescale(input, v.pitch);
   // Rescaling made it 1/pitch as long; bring it to the original length divided by speed.
-  return stretch(shifted, input.length / v.speed / shifted.length, sampleRate);
+  const changed = stretch(shifted, input.length / v.speed / shifted.length, sampleRate);
+  return level(changed, sampleRate, v.base);
 }
 
 /** The fastest a line is sped up to fit its time, and how long the fade at the end is. */

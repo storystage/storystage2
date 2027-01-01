@@ -9,6 +9,7 @@
 import { Language } from './vendor/headtts/language-en-us.mjs';
 import { owners, possessive, straightApostrophes } from './apostrophes.ts';
 import { rpDictionary, toBritish } from './british.ts';
+import { hyphens, nounUse, RE_AGAIN, USE_NOUN } from './words.ts';
 import type { Accent } from './presets.ts';
 
 export const KOKORO_SAMPLE_RATE = 24_000;
@@ -64,6 +65,27 @@ export const BRITISH_WORDS: readonly string[] = [
   'SCHEDULE\tʃˈɛdjuːl',
   'AFTERNOON\tˌɑːftənˈuːn',
   'CASTLE\tkˈɑːsəl',
+  'WHAT\twˈɒt',
+  'FROM\tfɹˈɒm',
+  'PARROT\tpˈaɹət',
+  'PARROTS\tpˈaɹəts',
+  'FOREST\tfˈɒɹɪst',
+  'FORESTS\tfˈɒɹɪsts',
+  'BROOCH\tbɹˈQʧ',
+  'COMMAND\tkəmˈɑːnd',
+  'WOOF\twˈʊf',
+];
+
+/**
+ * For both accents. "Use" is the verb, as most lines have it: the dictionary's first is the noun,
+ * which goes by a word of its own (`words.ts`).
+ */
+const WORDS = [
+  'USE\tjˈuz',
+  'USES\tjˈuzɪz',
+  `${USE_NOUN}\tjˈus`,
+  `${RE_AGAIN}\tɹˌi`,
+  'SPLASHDOWN\tsplˈæʃdˌWn',
 ];
 
 /** A word of the hand list, and its possessive: the dictionary's "father's" is American. */
@@ -79,11 +101,11 @@ function phonemiser(lines: Iterable<string>): Language {
   return language;
 }
 
-/** A line's phonemes, with its apostrophes as the dictionary has them (`apostrophes.ts`). */
+/** A line's phonemes, with its words as the dictionary has them (`apostrophes.ts`, `words.ts`). */
 function say(language: Language, line: string): string {
   const key = (word: string) => language.normalizeUpper(word).join('');
   const has = (word: string) => Object.hasOwn(language.dictionary ?? {}, key(word));
-  const text = straightApostrophes(line, has);
+  const text = nounUse(hyphens(straightApostrophes(line, has), has));
   for (const owner of owners(text)) {
     const owned = `${owner}'s`;
     if (has(owned)) continue;
@@ -115,12 +137,13 @@ export class KokoroCore {
       JSON.parse(text.tokenizer) as { model: { vocab: Record<string, number> } }
     ).model.vocab;
     const dictionary = text.dictionary.split('\n');
-    this.#american = phonemiser(dictionary);
+    this.#american = phonemiser([...dictionary, ...WORDS]);
     // British: the same dictionary, then the RP list's content words, then the hand list; the
     // rules turn the result British (british.ts).
     this.#british = phonemiser([
       ...dictionary,
       ...rpDictionary(text.rp),
+      ...WORDS,
       ...(text.british ?? BRITISH_WORDS).flatMap(withPossessive),
     ]);
     this.#session = session;

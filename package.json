@@ -30,7 +30,8 @@
     "moves:record": "node tools/move-pictures/src/cli.ts",
     "starters:build": "node tools/starters/src/cli.ts",
     "starters:films": "node tools/starters/src/films.ts",
-    "starters:pack": "node tools/starters/src/pack.ts"
+    "starters:pack": "node tools/starters/src/pack.ts",
+    "starters:voice": "node apps/studio/scripts/starter-voice.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

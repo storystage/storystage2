@@ -33,6 +33,14 @@ The first choice was to refuse the whole world, with the notice "Due to copyrigh
 - **Better models:** the owner commissioned the missing ones from S4: the 30 with nothing close, a dining chair, an armchair and three toddlers, then 42 closer matches ticked on the sheet. Each has its own licence check and nothing is taken from The Sims 2, even as a reference. The table changes as each one arrives.
 - **Until the swap is built (WP9.5),** the import keeps the refusal and its notice.
 
+## Poses, 1 January 2027
+
+A person posed in Alice keeps that pose when one of StoryStage's people takes their place. This needed one fact about The Sims 2's people: the root their hips and back hang from is a quarter turn back from the whole person.
+
+- **How it was worked out:** from the turns and places saved in six worlds that people made. No Sims 2 file was opened, so point 3 stands. The owner had said one could be, to look at the skeleton, if the saved angles weren't enough. They were.
+- **S1's ruling:** it may stay. It's one plain direction, and no resting turn, length or place of theirs is kept.
+- **It's the only one.** Any other number measured from a Sims 2 person goes to S1 first. Spec 19, section 11, has the detail.
+
 ## What follows
 
 - **S6 (WP9.4, then 9.5) leads:** reads the file and its Tweedle code, and finds the Sims 2 models by name before any model is unpacked. An object counts if it's any of the 95 Sims 2 gallery models, the two Bamboo variants Alice marks `SIMS2`, any of Alice's people, or a model whose manifest names its creator as "EA". A learner's own model that shares a gallery name comes in as theirs, if its manifest names a maker who isn't EA or one of the gallery's. Spec 19 has the detail.

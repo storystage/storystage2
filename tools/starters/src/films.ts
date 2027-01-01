@@ -285,8 +285,8 @@ async function film(id: string) {
   }
   step('exporting');
   await dialog.getByRole('textbox', { name: 'Under the title' }).fill(list.underTitle);
-  // Captions on the picture, the studio's default, as a learner's film has them: the films are
-  // silent and a say isn't drawn, so the captions are the only words on screen (D, 4 Dec). They're
+  // Captions on the picture, the studio's default, as a learner's film has them: the words
+  // are spoken but not drawn, so the captions are the only ones on screen (D, 4 Dec). They're
   // saved beside the film (.vtt, .srt) as well.
   const captions = dialog.getByRole('switch', { name: 'Captions on the picture' });
   if (!(await captions.isChecked())) await dialog.getByText('Captions on the picture').click();

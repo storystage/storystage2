@@ -1,7 +1,7 @@
 /**
  * The Owl and the Key (ages 6 to 8). An owl finds a key in a tree and must decide whether to give
- * it to the cat. Blocks: move to, move toward, walk to, spread and fold wings, place, say, think,
- * turn to face, ride on, medium shots, one of the owl and the cat together, fade to black.
+ * it to the cat. Blocks: move to, move toward, walk to, spread and fold wings, place, speak line,
+ * think, turn to face, ride on, medium shots, one of the owl and the cat together, fade to black.
  * Learning: a choice that drives a plot; sequence.
  *
  * Staging: a shot puts the camera in front of the way its first subject faces, and an unturned
@@ -11,7 +11,7 @@
  * the same in each scene.
  */
 import { backstageId } from '@storystage/story-api';
-import { call, type ObjectSpec, type StarterSpec } from '../build.ts';
+import { call, voiced, type ObjectSpec, type StarterSpec } from '../build.ts';
 
 const OWL = backstageId('vuena/Flyer/owl');
 const CAT = backstageId('vuena/Quadruped/cat');
@@ -81,6 +81,7 @@ export const owlAndTheKey: StarterSpec = {
   arc: { template: 'threePart', parts: ['beginning', 'middle', 'end'] },
   pictureAt: 29.77,
   backdrop: { template: 'northwestForest', ground: 'forestFloor', fog: 0.15 },
+  voices: { owl: 'animal', cat: 'small-animal' },
   scenes: [
     {
       name: 'find',
@@ -108,7 +109,7 @@ export const owlAndTheKey: StarterSpec = {
         call('key', 'place', ['leftOf', 'owl'], { duration: 0.5 }, 'f1-1'),
         call('key', 'setVehicle', ['owl']),
         call('camera', 'frameShot', ['wide', 'owl, key'], {}, 'f1-2'),
-        call('owl', 'say', ['A key! Whose key is this?'], {}, 'f1-2'),
+        voiced('owl', 'A key! Whose key is this?', 'f1-2'),
       ],
       frames: [
         {
@@ -153,7 +154,7 @@ export const owlAndTheKey: StarterSpec = {
         call('cat', 'walkTo', ['tree'], {}, 'f2-1'),
         // Cuts, not moves, between the cat and the owl: a move would sweep across empty ground.
         call('camera', 'frameShot', ['medium', 'cat'], { duration: 0 }, 'f2-2'),
-        call('cat', 'say', ["I've lost my key! I can't get home."], {}, 'f2-2'),
+        voiced('cat', "I've lost my key! I can't get home.", 'f2-2'),
         call('owl', 'turnToFace', ['cat'], {}, 'f2-3'),
         call('camera', 'frameShot', ['medium', 'owl'], { duration: 0 }, 'f2-3'),
         call('owl', 'think', ['Cats scare me. Should I give it back?'], {}, 'f2-3'),
@@ -218,9 +219,9 @@ export const owlAndTheKey: StarterSpec = {
         call('owl', 'turnToFace', ['cat']),
         call('cat', 'turnToFace', ['owl']),
         call('camera', 'frameShot', ['medium', 'owl, cat'], {}, 'f3-1'),
-        call('owl', 'say', ['Is this your key?'], {}, 'f3-1'),
-        call('cat', 'say', ['My key! Thank you, Owl.'], {}, 'f3-2'),
-        call('owl', 'say', ["You're welcome!"], {}, 'f3-2'),
+        voiced('owl', 'Is this your key?', 'f3-1', 2.5),
+        voiced('cat', 'My key! Thank you, Owl.', 'f3-2'),
+        voiced('owl', "You're welcome!", 'f3-2'),
         call('this', 'fadeToBlack'),
       ],
       frames: [
@@ -238,7 +239,7 @@ export const owlAndTheKey: StarterSpec = {
           name: 'f3-2',
           caption: 'The cat says thank you.',
           shot: 'medium',
-          seconds: 4,
+          seconds: 5,
           sketches: [
             { object: 'cat', x: 0.32, y: 0.7, facing: 'side', flipped: true },
             { object: 'owl', x: 0.65, y: 0.55, facing: 'side' },

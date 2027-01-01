@@ -4,8 +4,8 @@
  * rest, and how far it was moved (spec 25). How a model's joints rest is only in its file, so the
  * page, which has those, finishes the import here.
  *
- * It works for Alice's own models, whose bones are the ones Alice posed. Somebody who takes a Sims 2
- * person's place has other bones, so that pose stays in the report.
+ * Alice's own models have the bones that Alice posed. Somebody who takes a Sims 2 person's place has
+ * others, so the stage works that pose out (`Posed`, spec 25): each joint points as it did in Alice.
  *
  * Light: the page can load it (`@storystage/a3p-import/poses`) without the importer.
  */
@@ -18,6 +18,8 @@ import type { ImportResult } from './import.ts';
 /** How one object was posed in Alice. */
 export interface AlicePose {
   readonly object: SceneObjectSetup['id'];
+  /** It has the model Alice posed, and not one of ours in its place, whose bones are others. */
+  readonly own: boolean;
   /** Which way each joint is turned within the one before it, by Alice's name for the joint. */
   readonly turns: ReadonlyMap<string, Quat>;
   /** What the report says of its turns, which goes once they're in. Null if nothing was turned. */
@@ -176,6 +178,43 @@ function fromStanding(
   return out;
 }
 
+/**
+ * The same pose for somebody who has one of our models, given each joint's turn within the one above
+ * it, or from where it is (`onItself`), in the axes StoryStage has Alice's joints in. Null where it
+ * can't be told.
+ */
+export type Posed = (
+  file: Uint8Array,
+  cls: SceneObjectSetup['class'],
+  turns: ReadonlyMap<JointName, { readonly turn: Quat; readonly onItself?: boolean }>,
+) => Promise<ReadonlyMap<JointName, Quat> | null>;
+
+/** A turn in Alice's axes, where forwards is -Z, in StoryStage's, where it's +Z. */
+const facingFront = ({ x, y, z, w }: Quat): Quat => ({ x: -x, y, z: -z, w });
+
+/**
+ * How the root of The Sims 2's people is turned in Alice: a quarter turn back, so that its forward is
+ * up. The root of Alice's own goes as the whole person does. The worlds people made tell it: the
+ * joints saved there are up the back along forward, and a straight back isn't turned within its root.
+ */
+const SIMS_ROOT: Quat = { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 };
+
+/** A posed person's turns, as `Posed` takes them. A wrist and its hand are one joint here. */
+function forOurs(turns: AlicePose['turns']): Parameters<Posed>[2] {
+  const out = new Map<JointName, { turn: Quat; onItself?: boolean }>();
+  for (const [alice, q] of turns) {
+    const onRoot = alice === 'PELVIS_LOWER_BODY' || alice === 'SPINE_BASE';
+    const turn = facingFront(onRoot ? then(SIMS_ROOT, q) : q);
+    const wrist = /^(LEFT|RIGHT)_HAND$/.test(alice) ? alice.replace('HAND', 'WRIST') : null;
+    const above = wrist && turns.get(wrist);
+    const joint = jointFromAlice('biped', alice);
+    if (above) out.set(joint, { turn: then(facingFront(above), turn) });
+    else if (wrist) out.set(joint, { turn, onItself: true });
+    else if (!/_WRIST$/.test(alice) || !out.has(joint)) out.set(joint, { turn });
+  }
+  return out;
+}
+
 const PART =
   'Some of its joints were turned in Alice’s scene editor, and some of those turns couldn’t come across. You can finish its pose on the Production stage.';
 
@@ -187,11 +226,13 @@ const PARTS =
  * of Backstage's models, or null: then its pose stays in the report, as it does where a bone isn't
  * there. The world's own models' files came with it. `standing` is the stage's, as only that knows
  * how it stands people; without it, or for a joint it doesn't give, a pose goes on top of that.
+ * `ours` is the stage's too, for somebody in a Sims 2 person's place.
  */
 export async function withPoses(
   result: Imported,
   backstage: (id: BackstageId) => Promise<Uint8Array | null>,
   standing: Standing = () => Promise.resolve(null),
+  ours: Posed = () => Promise.resolve(null),
 ): Promise<Imported> {
   if (result.poses.length === 0) return result;
   const [scene, ...others] = result.production.scenes;
@@ -213,11 +254,26 @@ export async function withPoses(
   };
   const gaps = new Map<ImportGap, ImportGap | null>();
   const shifted: ImportGap[] = [];
-  for (const { object, turns, gap, places, moved } of result.poses) {
+  for (const { object, own: alices, turns, gap, places, moved } of result.poses) {
     const posed = objects.get(object);
     const skeleton = posed && skeletonOf(posed.class);
     if (!posed || typeof posed.model !== 'string') continue;
     const id = posed.model;
+    if (!alices) {
+      const bytes = skeleton === 'biped' ? await file(id) : null;
+      const saved = forOurs(turns);
+      const pose = bytes && (await ours(bytes, posed.class, saved).catch(() => null));
+      if (!pose || pose.size === 0) continue;
+      const joints = [...pose].filter(([, q]) => turned(q)).map(([j, q]) => [j, plain(q)]);
+      if (joints.length > 0)
+        objects.set(object, {
+          ...posed,
+          joints: Object.fromEntries(joints) as typeof posed.joints,
+        });
+      const all = [...saved.keys()].every((joint) => pose.has(joint));
+      if (gap) gaps.set(gap, all ? null : { ...gap, why: PART });
+      continue;
+    }
     if (!files.has(id)) {
       const bytes = await file(id);
       const rest = bytes && restIn(bytes);

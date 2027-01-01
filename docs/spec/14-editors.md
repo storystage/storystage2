@@ -86,7 +86,8 @@ When a block lands, the learner is asked for each parameter in order, as Alice's
 | `Number`, `WholeNumber` | Alice's common values (0.25, 0.5, 1, 2, 5, 10 for a number; 1, 2, 3, 5, 10 for a whole number; 0, 0.25, 0.5, 0.75, 1 where only 0 to 1 works, as for opacity, since 28 Dec 2026), then "Other number…". Variables and parameters of that type in scope come after, then **maths** (item 6) |
 | `Text` | "Other words…", then text variables in scope, then "??? joined to ???" (item 6) |
 | `Boolean` | true, false, then the questions that give true or false, then **compare** and **and, or, not** (item 6) |
-| `Paint` | The colours, then "original colours", then Backstage surfaces. The original colours don't come first, as a new paint block would then seem to do nothing |
+| `Color` | The colours, then "Type a colour code…" (item 10) |
+| `Paint` | The colours, "original colours", "Type a colour code…" (item 10), then Backstage surfaces. The original colours don't come first, as a new paint block would then seem to do nothing |
 | A list | The lists of that type in scope, then "a new list…" |
 | A listener's list detail (which keys, which objects) | Each key or object, making a list of one, then the lists of that type in scope; no empty list |
 
@@ -107,6 +108,7 @@ When a block lands, the learner is asked for each parameter in order, as Alice's
    - **A random item asks for its list:** a variable that holds one, or **A new list**, which then asks for "item 0" and "item 1". The program check refuses taking the last one out.
    - **Not in an event's heading,** which is set once, **nor for a sound, a scene or an animation.** Which sounds a film needs, and which scenes it can go to, are read from the blocks themselves.
    - **Any list in a row can be added to:** "add ▾" after its last item asks for another, and focus stays there for the next. An item's menu takes it out. Before, a list in a row could be neither filled nor added to. Both editors have this.
+10. **Any colour can be set by its code** (the owner, 1 January 2027), in the sky, the lights, bubbles and effects as well as paint. "Type a colour code…" opens a small box, "Colour code (hex)", in the same words as the panels'. It starts with the code of the colour there now, and shows the colour beside it. `colourFromCode` is the one rule: six characters or three, with or without the #, in capitals or not. A code that has a name becomes that colour, and any other is saved as `#rrggbb`, which reads "mixed blue (#3A7BD5)", in undo too: no patch of the colour is beside it, so the code is all that tells two mixed blues apart. A wrong one gets a reason as it's used, and keeps what was typed. Escape or Cancel changes nothing. It's offered only where the code would be a colour (`takesMixedColour`), so not in a test or a list for "random item". In Blocks, every colour's ▾ opens this menu, as Blockly's own list can't ask for a code. Plans still use named colours only.
 
 ### 2.4 Labels
 
@@ -405,7 +407,7 @@ Workplan 7.11, written by S6 on 17 Nov 2026 before its code. The switch sits in 
 8. **A part an editor can't show** (issue #1385; words by D, 25 Dec 2026). Blockly refuses a value that doesn't fit its place, as some films imported from Alice before #1386 hold. Only the code area says so, in the editor's place; the stage, the storyboard, saving and Undo go on, and the film isn't changed or refused. The editor lets go of its workspace first, so half a method is never read back as an edit.
    - **Blocks can't show it:** the message offers **See it in Tiles**, which switches and puts focus in Tiles. It promises only that they can see it there.
    - **A choice StoryStage hasn't got** (a move "sideways") is no bar: Blocks shows it as it's written, keeps it, and lists it with the others until the learner chooses another.
-   - **A mixed colour** from Alice (`#rrggbb`, spec 02 section 3a) is a colour block in the same way: it reads "mixed blue", and is listed until the learner chooses a named one.
+   - **A mixed colour** from Alice (`#rrggbb`, spec 02 section 3a) is a colour block in the same way: it reads "mixed blue (#3A7BD5)", and is listed until the learner chooses a named one.
    - **The class has Blocks only:** it points to Show as text instead, unless that's on already.
    - **Tiles, or the text, can't show it either:** the same calm message, with no button. The storyboard, stage and sounds go on.
    - **The rest can still be changed,** and the message says so where the scene has other code to go to. An edit is refused only for a problem it adds (spec 01, section 4.5), so one bad block doesn't lock the film's code.

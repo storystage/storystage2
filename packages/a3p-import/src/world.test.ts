@@ -409,6 +409,23 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
         'makehuman/Biped/p29',
       ]);
       expect(w.swaps[0]).toEqual({ what: 'older man', model: 'the p29' });
+      // Their joints' blocks go by Alice's axes, with nobody to take their place too (spec 25).
+      const axes = (one: ReturnType<typeof importSetUp>) =>
+        one.setup.objects.map((o) => o.jointAxes);
+      expect(axes(w)).toEqual(['alice', 'alice', 'alice']);
+      // A pose is read for them too, and marked as another model's, for the stage to work out.
+      const head = call(on(people[0]!), 'SBiped', 'getHead').props['expression'] as AliceNode;
+      const nod = make('Orientation', 0.1, 0, 0, 0.99);
+      const turned = call(head, 'SJoint', 'setOrientationRelativeToVehicle', nod);
+      const { poses } = importSetUp(world(people, [turned]), { swapModel });
+      expect(poses).toMatchObject([{ object: 'ann', own: false }]);
+      expect([...poses[0]!.turns.keys()]).toEqual(['HEAD']);
+      expect(axes(importSetUp(world(people, []), {}))).toEqual(['alice', 'alice', 'alice']);
+      // One of Alice's own has them already.
+      const alien = userType('Alien', javaType('SBiped'));
+      const own = field('zed', alien, create(alien, resource('biped', 'Alien')));
+      const there = { findModel: () => backstageId('alice/Biped/alien') };
+      expect(axes(importSetUp(world([own], []), there))).toEqual([undefined]);
     });
   });
 
@@ -842,6 +859,7 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
     expect(read.poses).toEqual([
       {
         object: 'cat',
+        own: true,
         turns: new Map([
           ['HEAD', { x: 0, y: 0, z: 0, w: 1 }],
           ['TAIL_1', { x: 0.5, y: -0.5, z: 0.5, w: 0.5 }],
@@ -851,7 +869,7 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
         moved: expect.objectContaining({ what: 'cat’s joints' }) as unknown,
       },
     ]);
-    // Whatever takes the place of the one Alice posed has other bones.
+    // A labelled stand-in has no joints to pose.
     expect(pose(false, turned).poses).toEqual([]);
     // Alice writes where each joint is when the cat is only made bigger. So it's `withPoses`, which
     // can see where they usually are, that says whether one was moved.

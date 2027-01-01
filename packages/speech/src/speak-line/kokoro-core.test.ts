@@ -94,6 +94,57 @@ describe('KokoroCore.phonemes: apostrophes', () => {
   });
 });
 
+describe('KokoroCore.phonemes: whole words', () => {
+  const words = {
+    USE: 'jˈus',
+    IT: 'ˈɪt',
+    NO: 'nˈO',
+    LIFTOFF: 'lˈɪftˌɔf',
+    PARROT: 'pˈɛɹət',
+    WHAT: 'wˈʌt',
+    AROUND: 'ɜɹˈWnd',
+    COMMANDER: 'kəmˈændɜɹ',
+  };
+  const k = new KokoroCore(
+    {
+      tokenizer,
+      dictionary: Object.entries(words)
+        .map(([word, sound]) => `${word}\t${sound}`)
+        .join('\n'),
+      rp: 'USE(noun)  Y UW1 S\nUSE(verb)  Y UW1 Z',
+    },
+    { run: async () => new Float32Array() },
+    async () => new Float32Array(),
+  );
+
+  it('says the verb “use” with a z, and the noun with an s', () => {
+    expect(k.phonemes('Use it', 'american')).toBe('jˈuz ˈɪt');
+    expect(k.phonemes('Use it', 'british')).toBe('jˈuːz ˈɪt');
+    expect(k.phonemes('No use', 'british')).toBe('nˈQ jˈuːs');
+  });
+
+  it('finds a word with a hyphen', () => {
+    expect(k.phonemes('Lift-off', 'british')).toBe('lˈɪftˌɒf');
+  });
+
+  it('has British vowels in parrot and what, and the r in around', () => {
+    expect(k.phonemes('parrot', 'british')).toBe('pˈaɹət');
+    expect(k.phonemes('what’s', 'british')).toBe('wˈɒts');
+    expect(k.phonemes('around', 'british')).toBe('əɹˈWnd');
+  });
+
+  it('leaves a longer word with one of its own words in it', () => {
+    expect(k.phonemes('command', 'british')).toBe('kəmˈɑːnd');
+    expect(k.phonemes('commander', 'british')).toBe('kəmˈandə');
+  });
+
+  it('leaves the American voices’ r and vowels', () => {
+    expect(k.phonemes('around', 'american')).toBe('ɜɹˈWnd');
+    expect(k.phonemes('parrot', 'american')).toBe('pˈɛɹət');
+    expect(k.phonemes('what', 'american')).toBe('wˈʌt');
+  });
+});
+
 /**
  * The common contractions, as the CMU dictionary has them, then the words some of them are without
  * their apostrophe ("ill", "were"), which is what a curly one used to find.

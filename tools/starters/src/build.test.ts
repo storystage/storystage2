@@ -162,12 +162,12 @@ describe('readingTime', () => {
     expect(readingTime('I’ve lost my key! I can’t get home.')).toBe(4);
   });
 
-  it('is how long each written say and think lasts in the starters', () => {
+  it('is how long each written line lasts in the starters, said, spoken or thought', () => {
     type Node = { kind?: string; callee?: { name?: string }; args?: Node; details?: Node };
     const calls = (n: unknown, out: Node[] = []): Node[] => {
       if (n && typeof n === 'object') {
         const node = n as Node;
-        if (node.kind === 'call' && ['say', 'think'].includes(node.callee?.name ?? ''))
+        if (node.kind === 'call' && ['say', 'speakLine', 'think'].includes(node.callee?.name ?? ''))
           out.push(node);
         for (const v of Object.values(n)) calls(v, out);
       }
@@ -178,9 +178,12 @@ describe('readingTime', () => {
     );
     expect(written.length).toBeGreaterThan(40);
     for (const c of written) {
+      const spoken = (c as Node).callee?.name === 'speakLine';
       const { text } = c.args as Record<string, { value: string }>;
       const { duration } = c.details as Record<string, { value: number } | undefined>;
-      expect(duration?.value, text!.value).toBe(readingTime(text!.value));
+      const longer = (duration?.value ?? 0) - readingTime(text!.value);
+      // A spoken line has half a second more where its voice would be hurried.
+      expect(spoken ? [0, 0.5] : [0], text!.value).toContain(longer);
     }
   });
 });

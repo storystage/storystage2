@@ -2,7 +2,7 @@
  * The Balloon or the Boat? (ages 6 to 9). Rabbit must cross the sea to a birthday party, and the
  * viewer clicks the balloon or the boat to choose the way: the interactive starter, a
  * choose-your-path story. Blocks: when … is clicked, when an arrow key is pressed, go to scene, set
- * vehicle, say, move, spread wings, do together, fade to black, and medium, wide, follow and
+ * vehicle, speak line, move, spread wings, do together, fade to black, and medium, wide, follow and
  * two-shots. Learning: branching stories; the same ending reached two ways.
  *
  * The paths: the beach waits for its viewer. The balloon (or the left arrow key) goes to the sky,
@@ -20,6 +20,7 @@ import { backstageId } from '@storystage/story-api';
 import {
   call,
   together,
+  voiced,
   type Code,
   type ListenerSpec,
   type ObjectSpec,
@@ -56,7 +57,7 @@ const island: ObjectSpec = {
 
 /** Rabbit's answer to the viewer's choice, then the scene it leads to. */
 const chosen = (words: string, scene: string): readonly Code[] => [
-  call('rabbit', 'say', [words]),
+  voiced('rabbit', words),
   call('this', 'goToScene', [scene]),
 ];
 const byBalloon = chosen('The balloon! Up we go!', 'sky');
@@ -85,6 +86,7 @@ export const balloonOrBoat: StarterSpec = {
   filmKind: 'interactive',
   pictureAt: 17,
   backdrop: { template: 'northwestIsland', ground: 'islandOcean', fog: 0.12 },
+  voices: { rabbit: 'small-animal', seagull: 'animal', whale: 'big-animal', hedgehog: 'boy' },
   scenes: [
     {
       name: 'beach',
@@ -131,10 +133,10 @@ export const balloonOrBoat: StarterSpec = {
       ],
       start: [
         call('camera', 'frameShot', ['medium', 'rabbit'], {}, 'f1-1'),
-        call('rabbit', 'say', ["It's Hedgehog's birthday today!"], {}, 'f1-1'),
+        voiced('rabbit', "It's Hedgehog's birthday today!", 'f1-1', 2.5),
         call('camera', 'frameShot', ['twoShot', 'balloon, boat'], {}, 'f1-2'),
-        call('rabbit', 'say', ['The party is on the island.'], {}, 'f1-2'),
-        call('rabbit', 'say', ['Shall I take the balloon or the boat?'], {}, 'f1-2'),
+        voiced('rabbit', 'The party is on the island.', 'f1-2'),
+        voiced('rabbit', 'Shall I take the balloon or the boat?', 'f1-2'),
       ],
       listeners: [
         clicked('balloon', byBalloon),
@@ -147,7 +149,7 @@ export const balloonOrBoat: StarterSpec = {
           name: 'f1-1',
           caption: 'Rabbit is off to a birthday party.',
           shot: 'medium',
-          seconds: 3,
+          seconds: 4,
           sketches: [{ object: 'rabbit', x: 0.5, y: 0.55, scale: 1.8 }],
         },
         {
@@ -203,11 +205,11 @@ export const balloonOrBoat: StarterSpec = {
         together(
           call('balloon', 'move', ['up', 2], { duration: 4 }, 'f2-1'),
           call('balloon', 'move', ['forward', 5], { duration: 4 }, 'f2-1'),
-          call('rabbit', 'say', ['Up, up and away!'], {}, 'f2-1'),
+          voiced('rabbit', 'Up, up and away!', 'f2-1'),
         ),
         call('camera', 'frameShot', ['twoShot', 'seagull, rabbit'], { duration: 0 }, 'f2-2'),
-        call('seagull', 'say', ['Hello! The island is this way.'], {}, 'f2-2'),
-        call('rabbit', 'say', ['Thank you, Seagull!'], {}, 'f2-2'),
+        voiced('seagull', 'Hello! The island is this way.', 'f2-2'),
+        voiced('rabbit', 'Thank you, Seagull!', 'f2-2'),
         call('this', 'goToScene', ['party'], {}, 'f2-2'),
       ],
       frames: [
@@ -254,12 +256,12 @@ export const balloonOrBoat: StarterSpec = {
         call('rabbit', 'setVehicle', ['boat'], {}, 'f3-1'),
         together(
           call('boat', 'move', ['forward', 5], { duration: 4 }, 'f3-1'),
-          call('rabbit', 'say', ['What a lovely breeze!'], {}, 'f3-1'),
+          voiced('rabbit', 'What a lovely breeze!', 'f3-1'),
         ),
         call('whale', 'move', ['up', 8.6], { duration: 1.5 }, 'f3-2'),
         call('camera', 'frameShot', ['twoShot', 'whale, rabbit'], { duration: 0 }, 'f3-2'),
-        call('whale', 'say', ['Hello! Follow me to the island.'], {}, 'f3-2'),
-        call('rabbit', 'say', ['Thank you, Whale!'], {}, 'f3-2'),
+        voiced('whale', 'Hello! Follow me to the island.', 'f3-2'),
+        voiced('rabbit', 'Thank you, Whale!', 'f3-2'),
       ],
       frames: [
         {
@@ -333,11 +335,11 @@ export const balloonOrBoat: StarterSpec = {
       ],
       start: [
         call('camera', 'frameShot', ['wide', 'hedgehog, table, cake'], { duration: 0 }, 'f4-1'),
-        call('hedgehog', 'say', ['Rabbit! You came!'], {}, 'f4-1'),
+        voiced('hedgehog', 'Rabbit! You came!', 'f4-1'),
         call('rabbit', 'turnToFace', ['hedgehog'], {}, 'f4-2'),
         call('camera', 'frameShot', ['twoShot', 'hedgehog, rabbit'], { duration: 0 }, 'f4-2'),
-        call('rabbit', 'say', ['Happy birthday, Hedgehog!'], {}, 'f4-2'),
-        call('rabbit', 'say', ["Next time, I'll go the other way!"], {}, 'f4-2'),
+        voiced('rabbit', 'Happy birthday, Hedgehog!', 'f4-2'),
+        voiced('rabbit', "Next time, I'll go the other way!", 'f4-2'),
         call('this', 'fadeToBlack', [], {}, 'f4-2'),
       ],
       frames: [

@@ -72,7 +72,7 @@ So one number each is enough: `ObjectState.jointPlaces`, how far a joint is from
 - **A film just imported must never fail its own check.** So the import leaves out a joint beyond 10 metres, or one whose place isn't three finite numbers. Those keep their line in the report.
 - **The import** fills it for a joint more than 5 cm from where the model's size puts it. That's today's limit for the report. Smaller differences come from models Alice stretched: 24 of the 90 models posed in the worlds have one.
 - It fills only joints in the model's own list, so the Pose panel can show each one and put it back.
-- It works on Alice's own models only. A pose on a model that took another's place stays in the report, as it does now.
+- It works on Alice's own models only. How far somebody's joints were moved doesn't come in for a model that took another's place. Their turns do (section 2.5).
 - A third world moved two parts of a prop, a wagon. A prop has no joints here, so they stay where the model has them, and the report doesn't say so today. The import will say it.
 - The report's line, "Some joints were moved in Alice's scene editor", goes for those that came in.
 
@@ -101,6 +101,37 @@ Three entries on `Joint`: **`move`, `moveToward` and `moveAwayFrom`**, with the 
 "Add detail" goes by the joint's own entry, so it doesn't offer `asSeenBy` there.
 
 The mark, the entries, S5's check and S7's lookup reach main together, never the entries first.
+
+### 2.5 Whose axes a joint's blocks go by
+
+S1's decision, 1 January 2027. The import gives The Sims 2's people our own people's models. Alice's limbs point along the bone with "forward", and ours with "up". So "turn left" twisted an elbow that it bends in Alice, and a shrug's shoulders went back instead of up.
+
+The import marks those objects: `SceneObjectSetup.jointAxes: 'alice'` ([spec 03](03-production-format.md), section 2.2). The blocks stay as they were written, and the stage changes the axis as it takes each one.
+
+- **The axes** are worked out from where the model's own joints are (`alice-joints.ts`), so one rule does for every model. They were measured on 14 of Alice's own people at rest:
+
+| Joint | Forward goes | Up goes |
+|---|---|---|
+| Hips | Down | To the front |
+| Spine, chest, neck | Up the spine | To the back |
+| Head | To the front | Up |
+| Collar bone | Along the bone | Up |
+| Upper arm, forearm | Along the bone | Up, with the arms straight out |
+| Hand, fingers, thumb | Along the bone | Out of the back of the hand |
+| Thigh, shin | Along the bone | To the front |
+| Foot | To the toes | Up |
+| Toes | To the front | Up |
+
+- **It's for blocks:** a joint's turn, roll and move by its own axes, and what "as seen by" and "orient to" read of a joint. A pose (`joints`), a place (`jointPlaces`) and a move that goes straight stay as they are.
+- **The mark does nothing on a model that goes by these axes already.** The stage tells by the elbows and knees. So "Choose another model" can keep it.
+- **The import marks** every person who isn't one of Alice's own models, and a labelled stand-in for one, which may be given a model later.
+- **The import's poses use the same table** (S6): `poseFromAlice`, from `@storystage/stage/standing`, works out `joints` for somebody in a Sims 2 person's place. Alice saves only the joints that were turned, each as it lies within the joint above, so each points as it did there, and the rest stay as we stand people.
+  - The root of The Sims 2's people is a quarter turn back from the whole person, which Alice's own isn't. The joints saved in worlds people made show it.
+  - A wrist and its hand are one joint here, so both turns go on it.
+  - A finger or mouth our model hasn't got stays in the report.
+- **A school's own person gets it too,** unless their limbs already go by Alice's axes: the blocks were written in Alice, whoever plays them now. An animal, a prop, or a model with no elbows or knees doesn't.
+- **A joint the table can't work out,** as its model has too few others to tell by, keeps its own axes.
+- **A film without the mark** is drawn as before, and does no more work.
 
 ## 3. In the editors
 

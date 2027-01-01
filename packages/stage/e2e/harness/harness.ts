@@ -2785,7 +2785,7 @@ async function characterCost(
   count = 10,
   seconds = 2,
   url: string = tinyHumanUrl(),
-  renderer: 'auto' | 'webgl2' = 'webgl2',
+  renderer: 'auto' | 'webgpu' | 'webgl2' = 'webgl2',
   quality: 'low' | 'standard' = 'standard',
   live = 0,
   [width, height]: readonly [number, number] = [W, H],

@@ -943,11 +943,19 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
         why: `Some of its joints were turned in Alice’s scene editor. ${own ? 'That couldn’t be brought in' : 'The model here isn’t the one that was posed'}, so it starts in its usual pose. You can pose it again on the Production stage.`,
       };
       gap(pose);
-      // Its bones are the ones Alice posed only if it's Alice's own model.
-      if (own && unread === 0)
-        poses.push({ object: name as SceneObjectSetup['id'], turns, gap: pose, places, moved });
+      // `withPoses` works out the same pose for somebody in a Sims 2 person's place.
+      const swapped = !own && typeof objects.get(name)?.model === 'string';
+      if ((own || swapped) && unread === 0)
+        poses.push({
+          object: name as SceneObjectSetup['id'],
+          own,
+          turns,
+          gap: pose,
+          places,
+          moved,
+        });
     } else if (own && places.size > 0)
-      poses.push({ object: name as SceneObjectSetup['id'], turns, gap: null, places, moved });
+      poses.push({ object: name as SceneObjectSetup['id'], own, turns, gap: null, places, moved });
   }
 
   // ---- The sky, lights and fog ----
@@ -1133,6 +1141,10 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       model,
       class: field.storyClass,
       transform: standing(name, scale, model),
+      // Its blocks go by the joints Alice's person had, and ours point another way (spec 25).
+      ...(field.storyClass === 'Biped' && !objects.get(name)!.own
+        ? { jointAxes: 'alice' as const }
+        : {}),
       ...(s?.opacity !== null && s?.opacity !== undefined && s.opacity !== 1
         ? { opacity: s.opacity }
         : {}),

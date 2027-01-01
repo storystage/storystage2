@@ -33,7 +33,8 @@ import {
   isInteractive,
   lineId,
   withMarkerFields,
-  withSceneMusic,
+  SOUND_LINES,
+  withSceneCues,
   type FilmKind,
   type Frame,
   type MusicCue,
@@ -42,6 +43,7 @@ import {
   type ScriptLine,
 } from '@storystage/production';
 import { toValue, type SceneObjects } from '@storystage/prompter';
+import { castVoices, type Preset } from '@storystage/speech';
 import {
   DETAILS,
   backstageId,
@@ -141,6 +143,8 @@ export interface LineSpec {
   readonly text: string;
   /** The frame the line is pinned to. */
   readonly frame?: string;
+  /** The object that says it, where its name isn't the character's: `red` for Red Riding Hood. */
+  readonly by?: string;
 }
 
 export interface ListenerSpec {
@@ -159,6 +163,22 @@ export interface BackdropSpec {
   readonly fog?: number;
 }
 
+/**
+ * A background sound that repeats quietly from the scene's start, and through the scenes after it
+ * until another starts: `length` is the shelf's own, in seconds (`plans.test.ts` checks it).
+ */
+export const allAlong = (sound: string, length: number, volume = 0.8): MusicCue => ({
+  sound,
+  start: 0,
+  from: 0,
+  to: length,
+  fadeIn: 1,
+  fadeOut: 2,
+  loop: true,
+  volume,
+  carriesOn: true,
+});
+
 export interface SceneSpec {
   /** A short name for the starter's own references (`goToScene`, frames), not saved. */
   readonly name: string;
@@ -174,8 +194,10 @@ export interface SceneSpec {
    * can't have code, which would name objects it hasn't got.
    */
   readonly unstaged?: readonly string[];
-  /** Music on the scene's Sound view timeline, as the Sound view writes it (`withSceneMusic`). */
+  /** Music on the scene's Sound view timeline, as the Sound view writes it (`withSceneCues`). */
   readonly music?: readonly MusicCue[];
+  /** Background sounds, on their own line of the Sound view: see `allAlong`. */
+  readonly background?: readonly MusicCue[];
   readonly variables?: readonly {
     name: string;
     type: 'Number' | 'WholeNumber' | 'Text' | 'Boolean';
@@ -227,6 +249,11 @@ export interface StarterSpec {
    * list New film offers needs one.
    */
   readonly pictureAt?: number;
+  /**
+   * The voice of each character who has a speak line, by object name, kept in the film. Left out,
+   * the studio gives people a woman's and a man's voice in turn.
+   */
+  readonly voices?: Readonly<Record<string, Preset>>;
   /** Every scene's backdrop, unless a scene has its own. */
   readonly backdrop: BackdropSpec;
   /** The characters' own classes and procedures. */
@@ -257,7 +284,8 @@ export function toCode(
       if (!scene.objects.some((o) => o.name === object))
         throw new Error(`${id}: scene ${name} has no ${object}.`);
   }
-  // Without New film's picture, which only an offered list has, or the scenes' music.
+  // Without New film's picture, which only an offered list has, or the scenes' music and
+  // background sounds.
   const film: StarterSpec = {
     ...spec,
     id,
@@ -272,6 +300,7 @@ export function toCode(
         listeners: [],
       };
       delete (bare as { music?: unknown }).music;
+      delete (bare as { background?: unknown }).background;
       return bare;
     }),
   };
@@ -513,21 +542,44 @@ const body = (c: Context, code: readonly Code[]) => {
  * 4.1). It lasts as long as its voice, so it gets no reading time.
  */
 export const speak =
-  (object: string, n: number, frame?: string): Code =>
+  (
+    object: string,
+    n: number,
+    frame?: string,
+    details: Readonly<Record<string, Value>> = {},
+  ): Code =>
   (c) => {
     if (!c.scene) throw new Error(`${c.type.name}: a speak line needs a scene's script.`);
     const line = c.scene.spec.script[n - 1];
     const where = `${c.scene.spec.name}: ${object} speaks line ${n}`;
     if (!line?.character) throw new Error(`${where}, which isn't a character's line.`);
-    if (line.character.toLowerCase() !== object)
+    if ((line.by ?? line.character.toLowerCase()) !== object)
       throw new Error(`${where}, which is ${line.character}'s.`);
     return call(
       object,
       'speakLine',
       [line.text],
-      { line: lineId(`l${c.scene.index + 1}-${n}`) },
+      { line: lineId(`l${c.scene.index + 1}-${n}`), ...details },
       frame,
     )(c);
+  };
+
+/**
+ * "speak line" that lasts as long as a say of its words would (`readingTime`), so a young reader
+ * has time for the caption, and a frame keeps its time. That's longer than the block's own rule at
+ * every length (spec 06, 4.2); a slow voice that still needs more is sped up a little to fit, or
+ * has `seconds` of its own where that's too much (S7's measurements, 1 Jan 2027). Words that are
+ * the character's line in this scene's script are linked to it, as `speak` links them; the rest,
+ * such as an answer to a click, stand alone.
+ */
+export const voiced =
+  (object: string, words: string, frame?: string, seconds = readingTime(words)): Code =>
+  (c) => {
+    const details = { duration: seconds };
+    const n = c.scene?.spec.script.findIndex((l) => l.character && l.text === words) ?? -1;
+    return n < 0
+      ? call(object, 'speakLine', [words], details, frame)(c)
+      : speak(object, n + 1, frame, details)(c);
   };
 
 /**
@@ -729,6 +781,20 @@ export const turned = (degrees = 0, tilt = 0) => {
   };
 };
 
+/** The film's voices, British as a new film's are, no two the same while there are some to spare. */
+function voicesOf({ id, voices = {}, scenes }: StarterSpec) {
+  const objects = scenes.flatMap((s) => s.objects);
+  const cast = Object.entries(voices).map(([names, preset]) => {
+    for (const name of names.split(', '))
+      if (!objects.some((o) => o.name === name))
+        throw new Error(`${id}: a voice for ${name}, who isn't in the film.`);
+    return { id: names, storyClass: 'Prop' as const, preset };
+  });
+  return Object.fromEntries(
+    [...castVoices(cast)].flatMap(([names, voice]) => names.split(', ').map((n) => [n, voice])),
+  );
+}
+
 function emptyFilm(spec: StarterSpec, random: () => number): Production {
   return {
     manifest: {
@@ -741,6 +807,7 @@ function emptyFilm(spec: StarterSpec, random: () => number): Production {
       runningOrder: [],
       audio: [],
       models: [],
+      ...(spec.voices ? { voices: voicesOf(spec) } : {}),
     },
     program: { ...newProgram(random), types: [] },
     scenes: [],
@@ -1057,7 +1124,8 @@ export function buildStarter(spec: StarterSpec): Production {
   );
   p = { ...p, frames, script };
   for (const scene of spec.scenes)
-    if (scene.music?.length) p = withSceneMusic(p, ids.get(scene.name)!, scene.music);
+    for (const line of SOUND_LINES)
+      if (scene[line]?.length) p = withSceneCues(p, ids.get(scene.name)!, line, scene[line]);
 
   // An event for the viewer does nothing in a linear film (0097).
   if (!isInteractive(p) && hasInteractiveBlocks(p.program))
