@@ -8,8 +8,9 @@
  */
 import * as Blockly from 'blockly/core';
 import { indexProgram, type NodeId, type Program } from '@storystage/ast';
-import { ENUMS } from '@storystage/story-api';
+import { ENUMS, isMixedColour } from '@storystage/story-api';
 import {
+  mixedColourWords,
   splitWords,
   wantedAt,
   word,
@@ -40,7 +41,7 @@ export class ChoiceField extends Blockly.FieldDropdown {
     const held = this.getValue();
     return typeof held !== 'string' || all.some((o) => Array.isArray(o) && o[1] === held)
       ? all
-      : [...all, [splitWords(held), held]];
+      : [...all, [isMixedColour(held) ? mixedColourWords(held) : splitWords(held), held]];
   }
 
   protected override doClassValidation_(value?: string): string | null {
@@ -62,7 +63,8 @@ export interface PicturedChoice {
 
 /**
  * The shared menu's question for the enumeration value `id`, or null when Blockly's own drop-down
- * can list its choices: none has a picture, as in a build without them, and it isn't a paint.
+ * can list its choices: none has a picture, as in a build without them, and it isn't a paint. A
+ * paint may also be a colour Alice mixed, which is words in the code.
  */
 export function picturedChoice(
   program: Program,
@@ -71,17 +73,21 @@ export function picturedChoice(
 ): PicturedChoice | null {
   const at = indexProgram(program).get(id);
   const node = at?.node;
-  if (!at?.parent || !at.slot || node?.kind !== 'enum') return null;
+  if (!at?.parent || !at.slot || !node) return null;
+  let current: string;
+  if (node.kind === 'enum') current = word(`value.${node.type}.${node.value}`);
+  else if (node.kind === 'text' && isMixedColour(node.value))
+    current = mixedColourWords(node.value);
+  else return null;
   const place: ValuePlace = {
     kind: 'value',
     node: at.parent,
     slot: at.slot,
     ...(typeof at.key === 'string' ? { param: at.key } : {}),
   };
-  const current = word(`value.${node.type}.${node.value}`);
   const wanted = wantedAt(program, place);
   if (wanted?.kind === 'story' && wanted.name === 'Paint') return { place, current };
-  if (!pictureOf) return null;
+  if (!pictureOf || node.kind !== 'enum') return null;
   const values: readonly string[] | undefined = (
     ENUMS as Readonly<Record<string, readonly string[]>>
   )[node.type];
