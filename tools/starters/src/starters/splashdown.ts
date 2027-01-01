@@ -1,8 +1,8 @@
 /**
  * Splashdown (ages 9 to 13). An astronaut leaves the Moon in the lunar module with three moon
  * rocks, meets the command module in space, climbs across and comes home in it, splashing down in
- * the sea. Blocks: speak line, say, turn to face, walk to, move toward, ride on, change opacity, move, resize,
- * count up to, do together, a scene variable with "while" and "set", and follow, medium, wide and
+ * the sea. Blocks: speak line, say, turn to face, walk to, move toward, ride on, change opacity,
+ * move, resize, count up to, do together, a scene variable with "while" and "set", and follow, medium, wide and
  * two-shots. Learning: the Apollo missions (a lunar module to and from the Moon's surface, a
  * command module there and back); repetition (count up to); a countdown (a variable changed in a
  * loop); scale and distance.

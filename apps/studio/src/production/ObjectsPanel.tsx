@@ -39,7 +39,13 @@ import {
 import { MarkerButtons } from './MarkerButtons.tsx';
 import { removeMarker } from './markers.ts';
 import { refusalWords } from './refusals.ts';
-import { ColourSelect, isNamedColour, namedColours, type ColourChoice } from './ColourSelect.tsx';
+import {
+  ColourSelect,
+  isNamedColour,
+  namedColours,
+  unnamedColour,
+  type ColourChoice,
+} from './ColourSelect.tsx';
 import { LightPanel } from './LightPanel.tsx';
 import { darkLights, isLight } from './lights.ts';
 import { NumberBox } from './NumberBox.tsx';
@@ -83,9 +89,7 @@ const OWN_COLOURS = 'own';
 /** What an object can be painted: back to its own, any other colour it has now, then the list. */
 const paintsFor = (now: string | undefined): readonly ColourChoice[] => [
   { id: OWN_COLOURS, name: words.t('production.objects.ownColours'), swatch: false },
-  ...(now === undefined || isNamedColour(now)
-    ? []
-    : [{ id: now, name: words.t('production.light.otherColour') }]),
+  ...(now === undefined || isNamedColour(now) ? [] : [unnamedColour(now)]),
   ...namedColours(),
 ];
 

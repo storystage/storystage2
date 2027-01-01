@@ -41,20 +41,41 @@ function named(tip: Tip, name: string): boolean {
   return name.startsWith(start) && name.length > start.length;
 }
 
-/** The tip for the mark "made with AI" (spec 14, 3j). It isn't a control, so nobody presses it. */
-export const AI_TIP = 'AI';
-/** The mark that's saved with a film, in Blocks, in Tiles and beside a scene variable. */
-const AI_MARKS = '.ss-ai-saved, .tl-ai-saved, .pr-ai-saved';
+/**
+ * What has a tip as it first comes into view, as nobody presses it to use it:
+ * - the mark "made with AI" (spec 14, 3j), saved with a film: in Blocks, in Tiles and beside a
+ *   scene variable
+ * - "change the words to", which can show a score, in the learner's own code: not in Blocks'
+ *   palette, where the block hasn't been chosen yet
+ */
+const BY_SIGHT: Readonly<Record<string, string>> = {
+  AI: '.ss-ai-saved, .tl-ai-saved, .pr-ai-saved',
+  'change the words to': '.ss-sets-words, .tl-sets-words',
+};
+
+/** Is there a tip still to come that waits to be seen? */
+export const waitsForSight = (seen: readonly string[]): boolean =>
+  Object.keys(BY_SIGHT).some((control) => !seen.includes(control));
+
+/** The first tip not seen yet whose mark is in view now. */
+export function sightTip(seen: readonly string[]): TipAt | null {
+  for (const [control, marks] of Object.entries(BY_SIGHT)) {
+    const tip = seen.includes(control) ? undefined : TIPS.find((t) => t.control === control);
+    const mark = tip && topInView(marks);
+    if (mark) return { tip, anchor: mark };
+  }
+  return null;
+}
 
 /**
- * The tip for the AI mark, beside the top one of those that can be seen: in view, with nothing over
- * it. Blockly draws the blocks below a block before the block's own words, so the page's order won't do.
+ * The top one of these marks that can be seen: in view, with nothing over it. Blockly draws the
+ * blocks below a block before the block's own words, so the page's order won't do.
  */
-export function aiTip(): TipAt | null {
-  const tip = TIPS.find((t) => t.control === AI_TIP);
-  if (!tip) return null;
+function topInView(marks: string): Element | null {
   let first: { readonly mark: Element; readonly top: number } | null = null;
-  for (const mark of document.querySelectorAll(AI_MARKS)) {
+  for (const mark of document.querySelectorAll(marks)) {
+    // Blocks' palette.
+    if (mark.closest('.blocklyFlyout')) continue;
     const { left, top, right, bottom, width } = mark.getBoundingClientRect();
     if (width === 0 || left < 0 || top < 0) continue;
     if (right > window.innerWidth || bottom > window.innerHeight) continue;
@@ -62,7 +83,7 @@ export function aiTip(): TipAt | null {
     const over = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
     if (mark.parentElement?.contains(over)) first = { mark, top };
   }
-  return first && { tip, anchor: first.mark };
+  return first?.mark ?? null;
 }
 
 /** What a learner uses: a button, a tab, a choice, a switch, a box, or a row in a list. */

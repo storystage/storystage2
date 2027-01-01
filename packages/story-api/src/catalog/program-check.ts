@@ -37,8 +37,10 @@ import {
   isStoryType,
 } from './catalog.ts';
 import type { CallProblem } from './catalog.ts';
+import type { ParamDef } from './types.ts';
+import { isMixedColour } from '../procedures/colours.ts';
 import { buttonWordsFit } from '../button-words.ts';
-import { clashOf } from './details.ts';
+import { clashOf, DETAILS } from './details.ts';
 import { isViewerQuestion } from './interactive.ts';
 import { canAct, takesMarker } from './markers.ts';
 import { shownProblem } from './shown.ts';
@@ -68,6 +70,8 @@ const EXTENDABLE: ReadonlySet<string> = new Set([
   ...STORY_CLASSES.filter((c) => c !== 'Text'),
   'TextModel',
 ]);
+
+const COLOUR = story('Color');
 
 const allWords = words as Readonly<Record<string, string>>;
 const reason = (key: string, word = '') => (allWords[`check.${key}`] ?? '').replace('{word}', word);
@@ -129,10 +133,18 @@ function findProblems(
 
   const { methods, storyName, classOf, typeFits, typeOf } = programTypes(program);
 
-  const named = (args: Args, self: TypeRef) =>
+  /**
+   * A value's type where a `wanted` goes: words, except that `#rrggbb` is a colour where one is
+   * wanted. An Alice film's mixed colours have no name (spec 02, section 3a).
+   */
+  const typeHere = (e: Expression, self: TypeRef, wanted: string | undefined) =>
+    wanted === 'Color' && e.kind === 'text' && isMixedColour(e.value) ? COLOUR : typeOf(e, self);
+
+  const named = (args: Args, self: TypeRef, params: readonly ParamDef[] = []) =>
     Object.fromEntries(
       Object.entries(args).map(([name, value]) => {
-        const type = typeOf(value, self);
+        const wanted = params.find((p) => p.name === name)?.type ?? DETAILS[name]?.type;
+        const type = typeHere(value, self, wanted);
         return [name, type === null ? null : storyName(type)];
       }),
     );
@@ -149,7 +161,7 @@ function findProblems(
   };
 
   const fit = (e: Expression, wanted: TypeRef, self: TypeRef, at: NodeId) => {
-    const type = typeOf(e, self);
+    const type = typeHere(e, self, wanted.kind === 'story' ? wanted.name : undefined);
     if (typeFits(type, wanted)) return;
     add(
       at,
@@ -199,7 +211,7 @@ function findProblems(
       checkValues(
         entry.params,
         detailsTaken(entry),
-        named(node.args, self),
+        named(node.args, self, entry.params),
         named(node.details, self),
       ),
       name,
@@ -249,7 +261,8 @@ function findProblems(
       );
     for (const parameter of found.method.params) {
       const value = node.args[parameter.id];
-      const type = value ? typeOf(value, self) : null;
+      const wanted = parameter.type.kind === 'story' ? parameter.type.name : undefined;
+      const type = value ? typeHere(value, self, wanted) : null;
       if (!typeFits(type, parameter.type))
         add(
           node.id,
@@ -269,7 +282,12 @@ function findProblems(
     }
     report(
       node.id,
-      checkValues(event.args, event.details, named(node.args, self), named(node.details, self)),
+      checkValues(
+        event.args,
+        event.details,
+        named(node.args, self, event.args),
+        named(node.details, self),
+      ),
       node.event,
     );
     for (const values of [node.args, node.details])

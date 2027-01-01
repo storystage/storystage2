@@ -230,6 +230,16 @@ describe('the shape checks', () => {
     expect(shaped('ball', 'Prop', glow, { allowExtra: true })).toEqual([]);
   });
 
+  it('whose axes an object’s joints go by is Alice’s or left out (format 1.21.0)', () => {
+    const owl = { class: 'Flyer', model: 'owl' };
+    expect(withObject(owl)).toEqual([]);
+    expect(withObject({ ...owl, jointAxes: 'alice' })).toEqual([]);
+    for (const jointAxes of ['own', '', null, true, { alice: true }])
+      expect(withObject({ ...owl, jointAxes }), String(jointAxes)).toHaveLength(1);
+    // One this version doesn't know is let in only from a newer film.
+    expect(withObject({ ...owl, jointAxes: 'sims' }, { allowExtra: true })).toEqual([]);
+  });
+
   it('lets in a shape from a newer StoryStage, to draw as a labelled outline', () => {
     const model = { standIn: 'Pyramid', shape: 'pyramid' };
     expect(withObject({ class: 'Prop', model })).toHaveLength(1);

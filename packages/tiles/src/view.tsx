@@ -160,6 +160,9 @@ export interface ViewProps extends ViewHandlers {
   readonly onRowDrawn?: (node: NodeId) => void;
 }
 
+/** "Change the words to", which can show a score. */
+const SETS_WORDS = 'setValue';
+
 const CONTAINERS = new Set([
   'doInOrder',
   'doTogether',
@@ -588,8 +591,11 @@ const Row = memo(function Row({ s, level, parent, slot, drawing }: RowProps) {
 
   if (!CONTAINERS.has(s.kind)) {
     const kind = s.kind === 'comment' ? 'tl-comment' : s.kind === 'call' ? 'tl-tile' : 'tl-box-row';
+    // Learn's tip about scores is drawn beside this row (`learn/tips.ts`).
+    const setsWords =
+      s.kind === 'call' && s.callee.kind === 'story' && s.callee.name === SETS_WORDS;
     return (
-      <li {...common} className={`tl-row ${kind}${marks}`}>
+      <li {...common} className={`tl-row ${kind}${setsWords ? ' tl-sets-words' : ''}${marks}`}>
         <span className="tl-grip" aria-hidden="true" data-grip="" />
         {row(s, drawing, off)}
         {badge(s, drawing.highlights)}
