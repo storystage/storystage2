@@ -26,23 +26,27 @@ export const QUALITY: Readonly<Record<Quality, QualitySettings>> = {
 };
 
 /**
- * Whether this is an iPad. Safari on one calls itself a Mac, but no Mac has a touch screen. Every
- * browser on an iPad is Safari underneath, and so is an app's page.
+ * Whether this is an iPad or an iPhone. Safari on an iPad calls itself a Mac, but no Mac has a
+ * touch screen. Every browser on either is taken as Safari underneath, and so is an app's page.
  */
-export function onIPad(device: { userAgent: string; maxTouchPoints: number }): boolean {
+export function onIPadOrIPhone(device: { userAgent: string; maxTouchPoints: number }): boolean {
   return (
-    /iPad/.test(device.userAgent) ||
+    /iPad|iPhone/.test(device.userAgent) ||
     (/Macintosh/.test(device.userAgent) && device.maxTouchPoints > 1)
   );
 }
 
 /**
  * The renderer to try first. A stage that asks for WebGPU on a device without it gets WebGL2, and so
- * does one on an iPad unless it asks for WebGPU by name. The reference iPad lost its graphics on
- * WebGPU at the tenth new stage in one page, with one person in each, and nothing had slowed down
- * before (Safari 27.3.1, 1 Jan 2027). The studio makes a new stage each time a view opens.
+ * does one on an iPad or iPhone unless it asks for WebGPU by name. Measured on the reference iPad
+ * (Safari 27.3.1, 1 Jan 2027), with one person in each stage: WebGPU lost its graphics at the
+ * tenth new stage in one page, and WebGL2 made all 30. The studio makes one each time a view opens.
  */
-export function pickRenderer(choice: RendererChoice, webgpu: boolean, iPad = false): Renderer {
-  if (choice === 'auto' && iPad) return 'webgl2';
+export function pickRenderer(
+  choice: RendererChoice,
+  webgpu: boolean,
+  appleTouch = false,
+): Renderer {
+  if (choice === 'auto' && appleTouch) return 'webgl2';
   return choice !== 'webgl2' && webgpu ? 'webgpu' : 'webgl2';
 }

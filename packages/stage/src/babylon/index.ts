@@ -9,7 +9,7 @@ import { keyName } from '../keys.ts';
 import type { ModelSource } from './models.ts';
 import {
   QUALITY,
-  onIPad,
+  onIPadOrIPhone,
   pickRenderer,
   type Quality,
   type Renderer,
@@ -211,7 +211,7 @@ export async function createBabylonStage(options: BabylonStageOptions): Promise<
   const { roofs = true } = options;
   const settings = QUALITY[quality];
   const supported = typeof navigator !== 'undefined' && 'gpu' in navigator;
-  const iPad = typeof navigator !== 'undefined' && onIPad(navigator);
+  const appleTouch = typeof navigator !== 'undefined' && onIPadOrIPhone(navigator);
   let engine: AbstractEngine | null = null;
   let used: Renderer = 'webgl2';
   // A GPU's multisampled edges aren't exactly repeatable (one shade, at a few edge pixels, on a
@@ -226,7 +226,7 @@ export async function createBabylonStage(options: BabylonStageOptions): Promise<
     canvas.width *= SUPERSAMPLE;
     canvas.height *= SUPERSAMPLE;
   }
-  if (pickRenderer(renderer, supported, iPad) === 'webgpu') {
+  if (pickRenderer(renderer, supported, appleTouch) === 'webgpu') {
     engine = await webgpuEngine(canvas, antialias);
     if (engine) used = 'webgpu';
   }
