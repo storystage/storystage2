@@ -106,8 +106,9 @@ export interface HeldModels extends Pick<ModelSourceHandle, 'item' | 'prepare'> 
 /** The App's own handle, which can also be told that the class's models have changed. */
 export interface AppModelSource extends ModelSourceHandle {
   /**
-   * Holds the open film's models and pictures until `release`, whatever is opened meanwhile. An export loads each
-   * scene as it comes to it, minutes after it began, and goes on when another film is opened.
+   * Holds the open film's models and pictures until `release`, whatever is opened meanwhile. An
+   * export loads each scene as it comes to it, minutes after it began, and goes on when another
+   * film is opened.
    */
   hold(): HeldModels;
   /**

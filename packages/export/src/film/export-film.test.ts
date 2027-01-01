@@ -170,6 +170,46 @@ describe('exportFilm', () => {
     }
   });
 
+  it('holds a lock while it runs, and lets go when it ends, is stopped or fails', async () => {
+    await settle();
+    let held = 0;
+    const request = async (_name: string, hold: () => Promise<void>) => {
+      held++;
+      await hold();
+      held--;
+    };
+    vi.stubGlobal('navigator', { locks: { request } });
+    try {
+      const during: number[] = [];
+      await exportFilm(setup({ onProgress: () => void during.push(held) }).options);
+      await settle();
+      expect(new Set(during)).toEqual(new Set([1]));
+      expect(held).toBe(0);
+      const stop = new AbortController();
+      const stopped = setup({
+        signal: stop.signal,
+        onProgress: () => {
+          during.push(held);
+          stop.abort();
+        },
+      });
+      await expect(exportFilm(stopped.options)).rejects.toThrow();
+      await settle();
+      const failing = setup({
+        onProgress: () => {
+          during.push(held);
+          throw new Error('It broke');
+        },
+      });
+      await expect(exportFilm(failing.options)).rejects.toThrow('Something went wrong');
+      await settle();
+      expect(new Set(during)).toEqual(new Set([1]));
+      expect(held).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('draws the title card, the film and the credits, frame by frame at 30 a second', async () => {
     await settle();
     const { options, parts, encoder, workers } = setup();
@@ -462,8 +502,9 @@ describe('exportFilm', () => {
       // On a Chromebook, 10 until a real one passes there (S1, 29 Dec), then 15 at 720p alone.
       for (const resolution of ['720p', '1080p'] as const)
         expect(longestFilm({ toDisk: true, computer: 'chromebook' }, resolution)).toBe(micros(600));
-      // In the Windows app too (S1, 31 Dec), then 15.
-      expect(longestFilm({ toDisk: true, computer: 'windowsApp' })).toBe(micros(600));
+      // In the Windows app 15, at either size: real ones were made there (31 Dec).
+      for (const resolution of ['720p', '1080p'] as const)
+        expect(longestFilm({ toDisk: true, computer: 'windowsApp' }, resolution)).toBe(micros(900));
     });
 
     it('discards the file once, whatever stops it', async () => {
