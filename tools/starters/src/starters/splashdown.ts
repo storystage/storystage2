@@ -50,7 +50,7 @@ export const splashdown: StarterSpec = {
   synopsis:
     'An astronaut packs three moon rocks and climbs into the lunar module. After a countdown it lifts off, and in space it meets the command module. The astronaut climbs across, and the command module heads for home, with the planets far away and Earth growing bigger and bigger. It splashes down in the sea, and a boat comes to meet it.',
   arc: { template: 'threePart', parts: ['beginning', 'middle', 'end'] },
-  pictureAt: 29.5,
+  pictureAt: 30,
   backdrop: { template: 'moon', ground: 'moon' },
   scenes: [
     {
@@ -66,17 +66,20 @@ export const splashdown: StarterSpec = {
         { name: 'rock3', model: rock(5), class: 'Prop', at: [1.9, 0, 2.4], scale: 2 },
         { name: 'earth', model: planet('earth'), class: 'Prop', at: [12, 16, 80] },
       ],
+      markers: [{ name: 'byTheLander', at: [-0.84, 0, 5.2] }],
       start: [
         call('camera', 'frameShot', ['medium', 'astronaut'], {}, 'f1-1'),
         call('astronaut', 'say', ['Three moon rocks, packed and safe.'], {}, 'f1-1'),
         call('astronaut', 'say', ['Time to go home!'], {}, 'f1-1'),
-        call('astronaut', 'turnToFace', ['lander'], {}, 'f1-2'),
-        call('camera', 'frameShot', ['wide', 'lander, astronaut'], {}, 'f1-2'),
+        call('astronaut', 'turnToFace', ['lander'], { duration: 0.75 }, 'f1-2'),
         together(
-          call('astronaut', 'moveToward', ['lander', 3], { duration: 2 }),
-          call('rock', 'moveToward', ['lander', 3.5], { duration: 2 }),
-          call('rock2', 'moveToward', ['lander', 3.5], { duration: 2 }),
-          call('rock3', 'moveToward', ['lander', 3.5], { duration: 2 }),
+          call('rock', 'setVehicle', ['astronaut']),
+          call('rock2', 'setVehicle', ['astronaut']),
+          call('rock3', 'setVehicle', ['astronaut']),
+        ),
+        together(
+          call('camera', 'frameShot', ['wide', 'lander, astronaut'], {}, 'f1-2'),
+          call('astronaut', 'walkTo', ['byTheLander'], {}, 'f1-2'),
         ),
         call('astronaut', 'setVehicle', ['lander'], {}, 'f1-2'),
         together(
