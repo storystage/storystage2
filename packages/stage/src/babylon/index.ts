@@ -9,12 +9,13 @@ import { keyName } from '../keys.ts';
 import type { ModelSource } from './models.ts';
 import {
   QUALITY,
+  onIPad,
   pickRenderer,
   type Quality,
   type Renderer,
   type RendererChoice,
 } from './quality.ts';
-import { COMES_BACK_WITHIN, whenLost } from './lost.ts';
+import { COMES_BACK_WITHIN, whenLost, withWebgl } from './lost.ts';
 import { BabylonStage, SUPERSAMPLE } from './stage.ts';
 
 export { BabylonStage };
@@ -30,7 +31,10 @@ export interface BabylonStageOptions {
   readonly offscreen?: boolean;
   /** Rain and snow stop at whatever is over them (#1242). Off only to test and time it. */
   readonly roofs?: boolean;
-  /** WebGPU where the device has it, by default; `webgl2` to be sure of the same pixels everywhere. */
+  /**
+   * WebGPU where the device has it, by default, but WebGL2 on an iPad; `webgl2` to be sure of the same
+   * pixels everywhere.
+   */
   readonly renderer?: RendererChoice;
   /** `standard` by default. The reference devices use `low` (WP5.6). */
   readonly quality?: Quality;
@@ -207,6 +211,7 @@ export async function createBabylonStage(options: BabylonStageOptions): Promise<
   const { roofs = true } = options;
   const settings = QUALITY[quality];
   const supported = typeof navigator !== 'undefined' && 'gpu' in navigator;
+  const iPad = typeof navigator !== 'undefined' && onIPad(navigator);
   let engine: AbstractEngine | null = null;
   let used: Renderer = 'webgl2';
   // A GPU's multisampled edges aren't exactly repeatable (one shade, at a few edge pixels, on a
@@ -221,14 +226,14 @@ export async function createBabylonStage(options: BabylonStageOptions): Promise<
     canvas.width *= SUPERSAMPLE;
     canvas.height *= SUPERSAMPLE;
   }
-  if (pickRenderer(renderer, supported) === 'webgpu') {
+  if (pickRenderer(renderer, supported, iPad) === 'webgpu') {
     engine = await webgpuEngine(canvas, antialias);
     if (engine) used = 'webgpu';
   }
-  engine ??= new Engine(canvas, antialias, {
-    preserveDrawingBuffer: offscreen,
-    stencil: false,
-  });
+  engine ??= await withWebgl(
+    canvas,
+    () => new Engine(canvas, antialias, { preserveDrawingBuffer: offscreen, stencil: false }),
+  );
   engine.setHardwareScalingLevel(offscreen ? 1 / SUPERSAMPLE : settings.scale);
   const stage = new BabylonStage(engine, { models, renderer: used, quality, offscreen, roofs });
   whenLost(engine, () => stage.graphicsGone(), offscreen ? 0 : COMES_BACK_WITHIN);

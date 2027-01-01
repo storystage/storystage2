@@ -25,7 +25,23 @@ export const QUALITY: Readonly<Record<Quality, QualitySettings>> = {
   standard: { scale: 1, antialias: true },
 };
 
-/** The renderer to try first. A stage that asks for WebGPU on a device without it gets WebGL2. */
-export function pickRenderer(choice: RendererChoice, webgpu: boolean): Renderer {
+/**
+ * Whether this is an iPad. Safari on one calls itself a Mac, but no Mac has a touch screen. Every
+ * browser on an iPad is Safari underneath, and so is an app's page.
+ */
+export function onIPad(device: { userAgent: string; maxTouchPoints: number }): boolean {
+  return (
+    /iPad/.test(device.userAgent) ||
+    (/Macintosh/.test(device.userAgent) && device.maxTouchPoints > 1)
+  );
+}
+
+/**
+ * The renderer to try first. A stage that asks for WebGPU on a device without it gets WebGL2, and so
+ * does one on an iPad unless it asks for WebGPU by name: the reference iPad lost its graphics on
+ * WebGPU as its ninth new stage in one page was drawn (1 Jan 2027).
+ */
+export function pickRenderer(choice: RendererChoice, webgpu: boolean, iPad = false): Renderer {
+  if (choice === 'auto' && iPad) return 'webgl2';
   return choice !== 'webgl2' && webgpu ? 'webgpu' : 'webgl2';
 }

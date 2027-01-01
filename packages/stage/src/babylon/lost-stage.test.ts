@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SETUP } from '../testing/conformance.ts';
 import { headlessEngine } from './headless.ts';
-import { GraphicsLost } from './lost.ts';
+import { GraphicsLost, withWebgl } from './lost.ts';
 import { BabylonStage } from './stage.ts';
 
 // A stage whose device loses its graphics: nothing that waits on it waits for ever, and nothing it
@@ -87,5 +87,46 @@ describe('a stage that loses its graphics', () => {
     const { stage } = setup();
     drawing(stage).mockRejectedValue(new Error('too big'));
     await expect(stage.picture(0, 2, 2)).rejects.toThrow('too big');
+  });
+});
+
+describe('WebGL that is lost as it is made', () => {
+  /** An engine whose WebGL is gone from the start, as one made just after a loss can be. */
+  function engineThat(gone: boolean) {
+    const engine = headlessEngine();
+    (engine as unknown as { _gl: object })._gl = { isContextLost: () => gone };
+    engine.getCaps().maxVertexAttribs = gone ? (null as unknown as number) : 16;
+    return engine;
+  }
+
+  it('is used as it is when it works', async () => {
+    const good = engineThat(false);
+    const make = vi.fn(() => good);
+    expect(await withWebgl(new EventTarget(), make)).toBe(good);
+    expect(make).toHaveBeenCalledTimes(1);
+  });
+
+  it('is made again once it has come back', async () => {
+    const [dead, good] = [engineThat(true), engineThat(false)];
+    const make = vi.fn().mockReturnValueOnce(dead).mockReturnValueOnce(good);
+    const canvas = new EventTarget();
+    const made = withWebgl(canvas, make);
+    // The dead one mustn't try to rebuild itself.
+    expect(dead.isDisposed).toBe(true);
+    const lost = new Event('webglcontextlost', { cancelable: true });
+    canvas.dispatchEvent(lost);
+    expect(lost.defaultPrevented).toBe(true);
+    expect(make).toHaveBeenCalledTimes(1);
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    expect(await made).toBe(good);
+  });
+
+  it('says the graphics have gone when it never comes back', async () => {
+    const engines = [engineThat(true), engineThat(true)];
+    const left = [...engines];
+    await expect(withWebgl(new EventTarget(), () => left.shift()!, 5)).rejects.toBeInstanceOf(
+      GraphicsLost,
+    );
+    expect(engines.map((e) => e.isDisposed)).toEqual([true, true]);
   });
 });

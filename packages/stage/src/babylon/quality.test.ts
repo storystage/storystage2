@@ -2,7 +2,7 @@ import { SCENE_BUDGET } from '@storystage/backstage';
 import { describe, expect, it } from 'vitest';
 import { SETUP } from '../testing/conformance.ts';
 import { headlessEngine } from './headless.ts';
-import { QUALITY, pickRenderer } from './quality.ts';
+import { QUALITY, onIPad, pickRenderer } from './quality.ts';
 import { BabylonStage } from './stage.ts';
 
 describe('the renderer', () => {
@@ -11,6 +11,23 @@ describe('the renderer', () => {
     expect(pickRenderer('auto', false)).toBe('webgl2');
     expect(pickRenderer('webgl2', true)).toBe('webgl2');
     expect(pickRenderer('webgpu', false)).toBe('webgl2');
+  });
+
+  it('is WebGL2 on an iPad, unless WebGPU is asked for by name', () => {
+    expect(pickRenderer('auto', true, true)).toBe('webgl2');
+    expect(pickRenderer('webgpu', true, true)).toBe('webgpu');
+    expect(pickRenderer('webgl2', true, true)).toBe('webgl2');
+  });
+
+  it('knows an iPad from a Mac, and from other touch screens', () => {
+    const safari = 'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15';
+    const mac = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${safari}`;
+    expect(onIPad({ userAgent: mac, maxTouchPoints: 5 })).toBe(true);
+    expect(onIPad({ userAgent: mac, maxTouchPoints: 0 })).toBe(false);
+    const mobile = `Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) ${safari}`;
+    expect(onIPad({ userAgent: mobile, maxTouchPoints: 5 })).toBe(true);
+    for (const other of ['X11; CrOS x86_64 14541.0.0', 'Windows NT 10.0; Win64; x64'])
+      expect(onIPad({ userAgent: `Mozilla/5.0 (${other})`, maxTouchPoints: 10 })).toBe(false);
   });
 });
 
