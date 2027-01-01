@@ -8,6 +8,7 @@
  */
 import * as Blockly from 'blockly/core';
 import { CATEGORIES } from '@storystage/story-api/editing';
+import { outOfPage } from './outOfPage.ts';
 import {
   FROM_SCRIPT,
   SOUND,
@@ -123,8 +124,23 @@ class Constants extends Blockly.zelos.ConstantProvider {
   }
 }
 
-/** Tags each block with its family, for the stylesheet. */
+/**
+ * Tags each block with its family, for the stylesheet, and gives each connection's highlight its
+ * role before it's in the page (`outOfPage`); Blockly gives it afterwards.
+ */
 class PathObject extends Blockly.zelos.PathObject {
+  override addConnectionHighlight(
+    connection: Blockly.RenderedConnection,
+    path: string,
+    offset: Blockly.utils.Coordinate,
+    rtl: boolean,
+  ) {
+    const highlight = super.addConnectionHighlight(connection, path, offset, rtl);
+    if (!highlight.hasAttribute('role'))
+      outOfPage(highlight, () => connection.setAriaRole(highlight));
+    return highlight;
+  }
+
   override applyColour(block: Blockly.BlockSvg) {
     super.applyColour(block);
     const name = block.getStyleName();

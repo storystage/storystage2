@@ -8,9 +8,7 @@
  * picture is cut to the other's outline. A board that's cut out has no edges.
  */
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
-import { Material } from '@babylonjs/core/Materials/material.js';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
-import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { Quaternion } from '@babylonjs/core/Maths/math.vector.js';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
@@ -25,7 +23,7 @@ import { paintColour } from '../paint.ts';
 import type { ObjectState } from '../timeline.ts';
 import { EmptyBoard } from './empty-board.ts';
 import { color3, plainMaterial } from './materials.ts';
-import type { ScenePicture } from './pictures.ts';
+import { pictured, shine, type ScenePicture } from './pictures.ts';
 import { ObjectView, type Motion } from './view.ts';
 
 /** Alice's boards are white until they're painted. */
@@ -109,19 +107,6 @@ function boxPart(name: string, { x, y, z }: Vec3, which: Side | 'edges', scene: 
   const partOf = (n: number) => (n > 0.5 ? 'front' : n < -0.5 ? 'back' : 'edges');
   mesh.setIndices(mesh.getIndices()!.filter((v) => partOf(normals[3 * v + 2]!) === which));
   return mesh;
-}
-
-/** A surface with a picture on it, cut out where that can be seen through. */
-function pictured(name: string, texture: BaseTexture, scene: Scene): StandardMaterial {
-  const surface = plainMaterial(name, WHITE, scene);
-  surface.diffuseTexture = texture;
-  if (texture.hasAlpha) {
-    surface.transparencyMode = Material.MATERIAL_ALPHATEST;
-    // Without this, Babylon.js never tells the shader where to cut.
-    surface.useAlphaFromDiffuseTexture = true;
-    surface.alphaCutOff = 0.5;
-  }
-  return surface;
 }
 
 export class BoardView extends ObjectView {
@@ -270,11 +255,7 @@ export function buildBoard(
     };
     // One that's cut out is as thin as paper, or it would show as two sheets.
     const picture = own && pictured(`${part} picture`, own.texture, scene);
-    if (picture) {
-      // As bright as its file, whatever the light.
-      picture.disableLighting = true;
-      picture.emissiveColor = Color3.White();
-    }
+    if (picture) shine(picture);
     const outline = other?.outline && pictured(`${part} outline`, other.outline, scene);
     return {
       surface,

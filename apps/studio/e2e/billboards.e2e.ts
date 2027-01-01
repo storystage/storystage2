@@ -3,9 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   addObject,
   demoProduction,
-  importPicture,
   saveProduction,
-  withPicture,
 } from '../../../packages/production/src/index.ts';
 import { IDENTITY, STARTING_SIZE } from '../../../packages/story-api/src/index.ts';
 import { openSettings } from './openSettings.ts';
@@ -208,47 +206,57 @@ test('a picture shows in its billboard’s settings, never on a frame, in My fil
   expect(await filmPictures(page)).toBe(0);
 });
 
-// Only an Alice world gives a shape a picture, so the film is made as the import leaves one.
-test('a shape’s picture can be taken off, and the keyboard keeps its place', async ({ page }) => {
+test('a shape takes a picture and gives it back, by keyboard', async ({ page }) => {
   test.setTimeout(90_000);
   const start = demoProduction();
-  const scene = start.scenes[0]!.id;
-  const model = { standIn: 'Ball', shape: 'ball', size: STARTING_SIZE.ball } as const;
   const added = addObject(
     start,
-    scene,
-    { model, class: 'Prop', name: 'ball', transform: IDENTITY },
+    start.scenes[0]!.id,
+    {
+      model: { standIn: 'Ball', shape: 'ball', size: STARTING_SIZE.ball },
+      class: 'Prop',
+      name: 'ball',
+      transform: IDENTITY,
+    },
     'Add',
   );
   if (!added.ok) throw new Error(added.refusal.code);
-  const bytes = new Uint8Array(await jpeg(page, 400, 300));
-  const picked = { size: bytes.length, read: () => Promise.resolve(bytes) };
-  const made = await importPicture(start, picked, () =>
-    Promise.resolve({ bytes, width: 400, height: 300 }),
-  );
-  if (!made.ok) throw new Error(made.message);
-  const film = withPicture(added.step.production, scene, 'ball', 'front', made.picture);
-  if ('code' in film) throw new Error(film.code);
-  const pictures = new Map([[`pictures/${made.picture.file}`, made.bytes]]);
-
-  await openFilm(
-    page,
-    saveProduction(film, { audio: new Map(), models: new Map(), pictures }),
-    'Blocks',
-  );
+  await openFilm(page, saveProduction(added.step.production), 'Blocks');
+  await page.setViewportSize({ width: 1024, height: 700 });
   const objects = page.getByRole('region', { name: 'Objects in this scene' });
   const unfold = objects.getByRole('button', { name: /^Unfold/ });
   if (await unfold.isVisible()) await unfold.click();
   await objects.getByRole('option', { name: /^ball/ }).click();
+
   const row = objects.getByRole('group', { name: 'Picture', exact: true });
+  const add = row.getByRole('button', { name: 'Add a picture to ball' });
+  const picking = page.waitForEvent('filechooser');
+  await add.press('Enter');
+  const file = { name: 'Ball.jpg', mimeType: 'image/jpeg', buffer: await photo(page, 400, 300) };
+  await (await picking).setFiles(file);
+  const asked = page.getByRole('dialog', { name: 'Where the picture came from' });
+  await asked.getByRole('radio', { name: /^Made it myself/ }).press('Space');
+  await asked.getByRole('button', { name: 'Add picture' }).press('Enter');
   await expect(row.getByRole('img', { name: 'A picture' })).toBeVisible();
-  await expect(row.getByRole('button', { name: /^(Add|Change)/ })).toHaveCount(0);
   await row.scrollIntoViewIfNeeded();
   expect(await faults(page, '.pr-objects')).toEqual([]);
 
+  // Dimmer at night, by its own two choices.
+  const light = row.getByRole('radiogroup', { name: 'Picture’s brightness' });
+  await light.getByRole('radio', { name: 'The same day and night' }).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(light.getByRole('radio', { name: 'Dimmer at night' })).toBeChecked();
+  expect(await faults(page, '.pr-objects')).toEqual([]);
+
+  // The film holds it on the ball, drawn afresh.
+  const kept = await savedFilm(page);
+  const ball = kept.scenes[0]!.setup.objects.find((o) => o.id === 'ball')!;
+  expect(kept.manifest.pictures!.map((c) => c.id)).toEqual([ball.frontPicture]);
+  expect(ball.pictureLight).toBe('scene');
+  expect(Buffer.from(await savedBytes(page)).includes('TAKEN-AT-HOME')).toBe(false);
+
   await row.getByRole('button', { name: 'Remove picture from ball' }).press('Enter');
-  await expect(row).toHaveCount(0);
-  await expect(objects.getByRole('group', { name: 'Where ball is' })).toBeFocused();
+  await expect(add).toBeFocused();
   await page.keyboard.press('Control+z');
   await expect(row.getByRole('img', { name: 'A picture' })).toBeVisible();
 });

@@ -23,6 +23,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { hiddenCanvas, type StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
 
+/** How long the film has to have been at rest: Play is often pressed as soon as it's there. */
+export const AT_REST_MS = 3000;
+/** Export film is open, which wants them now: only long enough for its check to start first. */
+export const SOON_MS = 300;
+
 export interface FilmCreditsOptions {
   readonly production: Production;
   /** The rough cut's measuring run of the film as it is now; `null` until it's done. */
@@ -35,10 +40,14 @@ export interface FilmCreditsOptions {
   readonly startWorker: () => RuntimeWorker;
   readonly seed: number;
   /**
-   * The rough cut is playing, or something else is running the film: the second measuring gives
-   * way to it, and starts again after (S1's review; a 4 GB Chromebook runs one at a time).
+   * The rough cut is playing, or its first picture is on its way, or something else is running the
+   * film: the second measuring gives way to it, and starts again after (S1's review; a 4 GB
+   * Chromebook runs one at a time). It loads every scene again, so a big film's opening was lost
+   * while it did (S3 and S6, 31 Dec 2026).
    */
   readonly busy: boolean;
+  /** Somebody is waiting for the credits, so they needn't rest first. */
+  readonly soon: boolean;
 }
 
 export function useFilmCredits(options: FilmCreditsOptions): MandatoryCredits {
@@ -59,13 +68,27 @@ export function useFilmCredits(options: FilmCreditsOptions): MandatoryCredits {
   const waits = timeline?.scenes.some((s) => s.waits) ?? false;
   const again = measured?.of === timeline ? measured : null;
   const wanted = waits && again === null && !options.busy;
+  const { soon } = options;
+  // Whether the film has been at rest for long enough. One that has begun isn't stopped by `soon`.
+  const [rested, setRested] = useState(false);
+  if (rested && !wanted) setRested(false);
   useEffect(() => {
-    if (!timeline || !wanted) return;
+    if (!wanted) return;
+    const rest = setTimeout(() => setRested(true), soon ? SOON_MS : AT_REST_MS);
+    return () => clearTimeout(rest);
+  }, [timeline, wanted, soon]);
+  const now = wanted && rested;
+  useEffect(() => {
+    if (!timeline || !now) return;
     const { production: film, makeStage, startWorker, seed } = latest.current;
     const stop = new AbortController();
     void (async () => {
       const stage = await makeStage(hiddenCanvas(), { hidden: true, models: models.source });
+      // At once, even part-way through a scene's loading, which the signal alone doesn't stop.
+      const letGo = () => stage.dispose();
+      stop.signal.addEventListener('abort', letGo);
       try {
+        stop.signal.throwIfAborted();
         const is = await measureForExport({
           production: film,
           stage,
@@ -78,6 +101,7 @@ export function useFilmCredits(options: FilmCreditsOptions): MandatoryCredits {
         });
         if (!stop.signal.aborted) setMeasured({ of: timeline, is });
       } finally {
+        stop.signal.removeEventListener('abort', letGo);
         stage.dispose();
       }
     })().catch((e: unknown) => {
@@ -88,7 +112,7 @@ export function useFilmCredits(options: FilmCreditsOptions): MandatoryCredits {
     return () => stop.abort();
     // The model source lasts as long as the tab; a new shelf measures the rough cut again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timeline, wanted]);
+  }, [timeline, now]);
 
   const film = waits ? (again?.is ?? null) : timeline;
   const failed = options.failed || (waits && again !== null && again.is === null);

@@ -854,7 +854,11 @@ export function ProductionStage({
                             {
                               standIn: words.t('production.backstage.text'),
                               shape: 'text',
-                              size: { ...STARTING_SIZE.text, y: TEXT_TALL },
+                              size: {
+                                ...STARTING_SIZE.text,
+                                y: TEXT_TALL,
+                                z: STARTING_SIZE.text.z * TEXT_TALL,
+                              },
                             },
                             'text',
                             text,

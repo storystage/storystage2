@@ -9,8 +9,15 @@ import { words } from '../strings.ts';
 export function lostPicturesMessage(
   production: Production,
   lost: readonly LostPicture[],
-  /** A film that can't be saved keeps the file it came from as it is. */
-  readOnly: boolean,
+  {
+    readOnly,
+    canAdd,
+  }: {
+    /** A film that can't be saved keeps the file it came from as it is. */
+    readonly readOnly: boolean;
+    /** Whether a picture can be added here at all (`pictures.add`). */
+    readonly canAdd: boolean;
+  },
 ): string {
   const boards = production.manifest.runningOrder.flatMap(({ scene }, i) =>
     lost
@@ -19,20 +26,11 @@ export function lostPicturesMessage(
   );
   const names = new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(boards);
   const many = lost.length > 1;
-  // Nobody can add a picture to a shape, so only a billboard's can be put back.
-  const shapes = lost.filter((l) => l.side === null).length;
-  const gone =
-    shapes === 0
-      ? many
-        ? 'billboard.lost.goneMany'
-        : 'billboard.lost.goneOne'
-      : shapes < lost.length
-        ? 'billboard.lost.goneMixed'
-        : many
-          ? 'billboard.lost.goneShapes'
-          : 'billboard.lost.goneShape';
+  const gone = many ? 'billboard.lost.goneMany' : 'billboard.lost.goneOne';
+  const again = many ? 'billboard.lost.againMany' : 'billboard.lost.againOne';
   return [
     words.t(many ? 'billboard.lost.many' : 'billboard.lost.one', { names }),
     ...(readOnly ? [] : [words.t(gone)]),
+    ...(readOnly || !canAdd ? [] : [words.t(again)]),
   ].join(' ');
 }

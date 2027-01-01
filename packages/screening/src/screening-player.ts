@@ -78,9 +78,16 @@ export interface ScreeningPlayerOptions {
   readonly newSeed?: () => number;
   /**
    * Keeps the picture as it is while the film runs ahead to a moment (`true`), then lets it draw
-   * again (`false`): drawn at that speed, a light or sky change could flash.
+   * again (`false`): drawn at that speed, a light or sky change could flash. And while a frame waits
+   * for the film's code: see `tick`. Each `true` has its own `false`.
    */
   readonly hold?: (held: boolean) => void;
+  /**
+   * Resolves once the stage has had time to draw a few pictures of where the film has been moved to.
+   * Play waits for it before the clock starts: a graphics card can take seconds over the first
+   * picture of a big scene, and the film lost its opening meanwhile (S6 and S3, 31 Dec 2026).
+   */
+  readonly pictures?: () => Promise<void>;
   /** Milliseconds, for the clock: `performance.now()` unless a test gives another. */
   readonly wall?: () => number;
   /** Backstage's sound shelf (`Backstage.sounds`): how long each shelf sound lasts. */
@@ -251,6 +258,8 @@ export class ScreeningPlayer {
    * driver lose a wait. Tied to the driver, so a seek's new one never waits for an old frame.
    */
   private drawing: Playback | null = null;
+  /** The picture is held for that frame, which is late. */
+  private late = false;
   private disposed = false;
   /** The film is where a play of the viewer's own starts, and hasn't been played from there. */
   private atStart = false;
@@ -260,6 +269,8 @@ export class ScreeningPlayer {
   private turn = 0;
   /** This play is the viewer's own (`ScreeningPlayerOptions.own`). */
   private isOwn = false;
+  /** The run whose first pictures Play has waited for. Each move makes another run. */
+  private pictured: Playback | null = null;
   /** Something went wrong in this play, so its end isn't the film's. */
   private failed = false;
   /**
@@ -410,8 +421,15 @@ export class ScreeningPlayer {
       await Promise.all([sounds.ready, read]);
       // A jump made while the lines were: the film plays from there.
       await this.settled();
-      for (let now = this.state.time; this.press === press && now !== at; now = this.state.time) {
-        await this.readSounds((at = now));
+      while (this.press === press && !this.disposed) {
+        const { playback } = this;
+        const now = this.state.time;
+        if (now !== at) await this.readSounds((at = now));
+        else if (this.pictured !== playback) {
+          await this.options.pictures?.();
+          // Paused meanwhile, they may still be on their way: the next Play waits for them again.
+          if (this.press === press) this.pictured = playback;
+        } else break;
         await this.settled();
       }
       if (this.disposed || this.press !== press || this.state.timeline !== timeline) return;
@@ -529,6 +547,8 @@ export class ScreeningPlayer {
     this.options.hold?.(true);
     this.busy = (async () => {
       this.playback?.dispose();
+      // Whatever its late frame still waits for, the picture is this run's now.
+      this.holdForFrame(false);
       if (this.state.question) this.set({ question: null });
       const worker = this.options.startWorker();
       const playback = new Playback({
@@ -654,19 +674,29 @@ export class ScreeningPlayer {
    * On every animation frame: moves the film to the clock's time and draws it. A frame still
    * being drawn when the next is asked for is left to finish, and that one is skipped, as
    * Rehearse does.
+   *
+   * Nor is the picture drawn again until that frame is there. The film's code asks the stage one
+   * question at a time ("is it touching?"), and each answer waited for a picture that showed
+   * nothing new. A game that asks in a loop fell behind its clock, so it had ever more to ask (S6).
    */
   async tick(): Promise<void> {
     const timeline = this.state.timeline;
     const playback = this.playback;
     if (!timeline || !playback || !this.state.playing || this.busy || this.state.question) return;
-    if (this.drawing === playback) return;
+    if (this.drawing === playback) {
+      this.holdForFrame(true);
+      return;
+    }
     this.drawing = playback;
     const live = this.live;
     const now = live ? this.clock.time() : Math.min(this.clock.time(), timeline.length);
     try {
       await playback.frame(now - this.offset);
     } finally {
-      if (this.drawing === playback) this.drawing = null;
+      if (this.drawing === playback) {
+        this.drawing = null;
+        this.holdForFrame(false);
+      }
     }
     if (this.disposed || this.playback !== playback) return;
     const t = this.held() ?? now;
@@ -693,6 +723,12 @@ export class ScreeningPlayer {
       this.isOwn = false;
       this.options.own?.ended();
     }
+  }
+
+  private holdForFrame(on: boolean): void {
+    if (this.late === on) return;
+    this.late = on;
+    this.options.hold?.(on);
   }
 
   /** Ends the workers and stops listening. The shown stage is the host's. */

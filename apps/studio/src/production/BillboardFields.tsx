@@ -20,7 +20,7 @@ import {
   type SceneId,
 } from '@storystage/production';
 import { takesPicture, type SceneObjectSetup } from '@storystage/story-api';
-import { Button, NeutralNote } from '@storystage/ui';
+import { Button, NeutralNote, RadioCards } from '@storystage/ui';
 import { useEffect, useId, useRef, useState } from 'react';
 import { acceptFor } from '../fileInputs.ts';
 import type { FilmPictures } from '../picture/filmPictures.ts';
@@ -45,15 +45,12 @@ export interface PictureTools {
   readonly redraw?: (bytes: Uint8Array) => Promise<RedrawnPicture>;
 }
 
-/** A picture is on one side of a billboard, or all round a shape, as an Alice world brings it. */
+/** A picture is on one side of a billboard, or all round a shape. */
 const placeOf = (o: SceneObjectSetup, side: BillboardSide) => (isBillboard(o) ? side : 'shape');
 
-/**
- * Whether an object is a shape with a picture, which only an Alice world gives it. The learner can
- * take it off, say what's in it and say where it's from, but not put one there (the owner, 30 Dec).
- */
-export const isPicturedShape = (o: SceneObjectSetup): boolean =>
-  !isBillboard(o) && o.frontPicture !== undefined && takesPicture(o, 'front');
+/** Whether an object is a simple shape, which can have one picture (the owner, 31 Dec 2026). */
+export const isShape = (o: SceneObjectSetup): boolean =>
+  !isBillboard(o) && takesPicture(o, 'front');
 
 /** Whether an object is a billboard that can show pictures: a board, not a model. */
 export const isBillboard = (o: SceneObjectSetup): boolean =>
@@ -65,9 +62,16 @@ interface Props {
   readonly object: SceneObjectSetup;
 }
 
+/** The owner's two, 31 Dec 2026: every shape starts with the first. */
+const LIGHTS = [
+  { value: 'file', label: words.t('billboard.light.file') },
+  { value: 'scene', label: words.t('billboard.light.scene') },
+] as const;
+const SIDES = ['front', 'back'] as const;
 const SHOWN = { front: 'frontPicture', back: 'backPicture' } as const;
 
-export function BillboardPictures({
+/** A billboard's pictures, one on each side, or a shape's own. */
+export function ObjectPictures({
   tools,
   onAnnounce,
   ...props
@@ -76,7 +80,7 @@ export function BillboardPictures({
   const bestSize = useId();
   return (
     <div className="bp-pictures">
-      {(['front', 'back'] as const).map((side) => (
+      {(isBillboard(props.object) ? SIDES : SIDES.slice(0, 1)).map((side) => (
         <OneSide
           key={side}
           side={side}
@@ -103,17 +107,6 @@ export function BillboardPictures({
   );
 }
 
-/** A shape's own picture. The whole row goes when the picture does. */
-export function PictureOnShape(
-  props: Props & { tools: PictureTools; onAnnounce: (words: string) => void },
-) {
-  return (
-    <div className="bp-pictures">
-      <OneSide side="front" {...props} />
-    </div>
-  );
-}
-
 function OneSide({
   studio,
   scene,
@@ -126,8 +119,8 @@ function OneSide({
   side: BillboardSide;
   tools: PictureTools;
   onAnnounce: (words: string) => void;
-  /** The id of the line that says how big a picture is best. A shape has none. */
-  bestSize?: string;
+  /** The id of the line that says how big a picture is best. */
+  bestSize: string;
 }) {
   const titleId = useId();
   const smallId = useId();
@@ -161,8 +154,8 @@ function OneSide({
   const id = object[SHOWN[side]];
   const picture = studio.production.manifest.pictures?.find((c) => c.id === id) ?? null;
   const at = placeOf(object, side);
-  const canAdd = tools.canAdd && at !== 'shape';
-  const said = (key: 'add' | 'change') => words.t(`billboard.${key}.${side}`, { name });
+  const { canAdd } = tools;
+  const said = (key: 'add' | 'change') => words.t(`billboard.${key}.${at}`, { name });
 
   const place = (next: FilmPicture, bytes: Uint8Array) => {
     setAsking(null);
@@ -173,7 +166,7 @@ function OneSide({
     if ('code' in changed) return setProblem(words.t('production.objects.notDone'));
     const step = words.t(picture ? 'billboard.step.change' : 'billboard.step.add', { name });
     now.studio.commit(step, changed);
-    onAnnounce(words.t(`billboard.done.${side}`, { name }));
+    onAnnounce(words.t(`billboard.done.${at}`, { name }));
   };
 
   const pick = async (file: File) => {
@@ -205,12 +198,9 @@ function OneSide({
   const remove = () => {
     const changed = withPicture(studio.production, scene, name, side, null);
     if ('code' in changed) return;
-    // A shape's whole row goes with its picture, so the object's own fields get the keyboard first.
-    if (at === 'shape') group.current?.closest<HTMLElement>('.pr-object-fields')?.focus();
     studio.commit(words.t('billboard.step.remove', { name }), changed);
     onAnnounce(words.t(`billboard.removed.${at}`, { name }));
     setProblem(null);
-    if (at === 'shape') return;
     // Its own button goes with the picture.
     const add = group.current?.querySelector<HTMLElement>('.bp-choose button');
     (add ?? group.current)?.focus();
@@ -219,6 +209,13 @@ function OneSide({
   const change = (step: string, next: (c: FilmPicture) => FilmPicture, mergeKey?: string) => {
     if (picture)
       studio.commit(step, withPictureChanged(studio.production, picture.id, next), mergeKey);
+  };
+  /** How bright a shape's picture is. A billboard's is always as bright as its file. */
+  const light = (chosen: 'file' | 'scene') => {
+    const next = withObject(studio.production, scene, name, {
+      pictureLight: chosen === 'scene' ? 'scene' : null,
+    });
+    if (!('code' in next)) studio.commit(words.t('billboard.step.light', { name }), next);
   };
   /** With nothing typed, it's called what a new one is. */
   const labelOf = (text: string) => text.trim() || words.t('billboard.label');
@@ -244,9 +241,7 @@ function OneSide({
                 variant="quiet"
                 {...(picture ? {} : { icon: 'add' as const })}
                 aria-label={said(picture ? 'change' : 'add')}
-                {...(bestSize && {
-                  'aria-describedby': small ? `${smallId} ${bestSize}` : bestSize,
-                })}
+                aria-describedby={small ? `${smallId} ${bestSize}` : bestSize}
                 onPress={() => {
                   // Not disabled while one's read: that would lose the keyboard's place.
                   if (!reading) input.current?.click();
@@ -336,6 +331,15 @@ function OneSide({
               </Button>
             )}
           </div>
+          {at === 'shape' && !readOnly && (
+            <RadioCards
+              label={<span className="pr-picker-label">{words.t('billboard.light')}</span>}
+              options={LIGHTS}
+              value={object.pictureLight ?? 'file'}
+              onChange={light}
+              description={words.t('billboard.light.help')}
+            />
+          )}
         </>
       )}
       {asking && (

@@ -19,6 +19,7 @@ const LABELS = [
   'Billboard',
   'Front picture',
   'Back picture',
+  'Picture',
   'Add a picture…',
   'Thickness (m)',
   'Opacity',

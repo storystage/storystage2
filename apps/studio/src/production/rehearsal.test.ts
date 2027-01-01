@@ -47,7 +47,9 @@ function rehearse(
   const stage = new FakeStage();
   let ms = 0;
   let ended = 0;
+  const holds: boolean[] = [];
   const rehearsal = new Rehearsal({
+    hold: (on) => holds.push(on),
     production,
     scene: production.scenes[0]!.id,
     stage,
@@ -72,7 +74,7 @@ function rehearse(
       await rehearsal.tick();
     }
   };
-  return { stage, rehearsal, frames, seen, ended: () => ended };
+  return { stage, rehearsal, frames, seen, holds, ended: () => ended };
 }
 
 const loads = (stage: FakeStage) => stage.calls.filter((c) => c.method === 'load');
@@ -477,10 +479,29 @@ describe('Rehearsal', () => {
     const first = say(words('One'));
     const third = say(words('Three'));
     const p = withSceneOne([first, say(words('Two')), third]);
-    const { rehearsal } = rehearse(p);
+    const { rehearsal, holds } = rehearse(p);
     await rehearsal.toHere(third.id);
+    expect(holds).toEqual([true, false]);
     expect(rehearsal.state).toMatchObject({ status: 'paused', notReached: false });
     expect(rehearsal.state.running).toContain(third.id);
+  });
+
+  it('draws nothing more while a frame waits for the scene’s code, and lets go if the run ends (S6)', async () => {
+    const { rehearsal, frames, holds } = rehearse(withSceneOne([say(words('One'))]));
+    await rehearsal.start();
+    await frames(0.1);
+    expect(holds).toEqual([]);
+    const late = rehearsal.tick();
+    void rehearsal.tick();
+    void rehearsal.tick();
+    expect(holds).toEqual([true]);
+    await late;
+    expect(holds).toEqual([true, false]);
+    // Stopped with a frame late: the set-up has to be drawn.
+    void rehearsal.tick();
+    void rehearsal.tick();
+    await rehearsal.stop();
+    expect(holds).toEqual([true, false, true, false]);
   });
 
   it('says so when the block to rehearse to never runs', async () => {
