@@ -168,8 +168,10 @@ export interface BackdropSpec {
 /**
  * A background sound that repeats quietly from the scene's start, and through the scenes after it
  * until another starts: `length` is the shelf's own, in seconds (`plans.test.ts` checks it).
+ * Choose a `volume` that leaves it at least 12 dB(A) under each spoken line, as the app turns it
+ * down by 8 dB while anyone speaks. Birdsong is high, where the ear is keenest, so it needs less.
  */
-export const allAlong = (sound: string, length: number, volume = 0.8): MusicCue => ({
+export const allAlong = (sound: string, length: number, volume: number): MusicCue => ({
   sound,
   start: 0,
   from: 0,

@@ -101,7 +101,7 @@ export const grannysVisitor: StarterSpec = {
       heading: 'The forest path',
       arcPart: 'beginning',
       // Birdsong from the start, before anyone speaks (the owner, 1 Jan 2027).
-      background: [allAlong('freesound/Effect/woodland-by-day', 27.052)],
+      background: [allAlong('freesound/Effect/woodland-by-day', 27.052, 0.35)],
       objects: [
         ...woods,
         { name: 'red', model: RED, class: 'Biped', at: [3, 0, 2], turn: 180 },

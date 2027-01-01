@@ -87,7 +87,7 @@ export const owlAndTheKey: StarterSpec = {
       name: 'find',
       heading: 'The tree, morning',
       // The birdsong of Granny's Visitor: nobody speaks for the first 7 seconds.
-      background: [allAlong('freesound/Effect/woodland-by-day', 27.052)],
+      background: [allAlong('freesound/Effect/woodland-by-day', 27.052, 0.35)],
       arcPart: 'beginning',
       objects: [
         ...forest,
