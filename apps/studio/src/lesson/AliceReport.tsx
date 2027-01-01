@@ -1,6 +1,7 @@
 /**
  * What came across from an Alice world (spec 19, section 7): after the import, whether the film came
- * in as linear or interactive (decision 0097; the owner's ask, 25 Dec 2026), then a list grouped by
+ * in as linear or interactive (decision 0097; the owner's ask, 25 Dec 2026), that what's said shows
+ * as captions, not in bubbles (the owner, 1 Jan 2027), then a list grouped by
  * kind (models, set-up, blocks…) with the count of each, every gap with what it was in Alice,
  * where, and why. A world with no gaps says so in one line. Then every model of The Sims 2's that
  * was swapped for Backstage's closest, the same ones together, and each loop that was given a short
@@ -32,7 +33,7 @@ export function AliceReport({
   picker?: Pick<FilePicker, 'saveCopy'>;
   onClose: () => void;
 }) {
-  const { title, filmKind, report, models = [], sounds = [], pictures = 0 } = content;
+  const { title, filmKind, captions, report, models = [], sounds = [], pictures = 0 } = content;
   const kinds = KINDS.filter((k) => report.counts[k] > 0);
   // Not a disabled button: that would lose the keyboard's place.
   const saving = useRef(false);
@@ -64,6 +65,7 @@ export function AliceReport({
         <p className="al-summary">
           {`${words.t(`alice.${filmKind}`)} ${words.t('alice.changeKind')}`}
         </p>
+        {captions && <p className="al-summary">{words.t('alice.captions')}</p>}
         {kinds.length === 0 ? (
           report.swaps.length === 0 && <p className="al-summary">{words.t('alice.allCame')}</p>
         ) : (

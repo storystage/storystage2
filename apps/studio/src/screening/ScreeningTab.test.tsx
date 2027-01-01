@@ -1812,6 +1812,31 @@ describe('ScreeningTab', () => {
     90_000,
   );
 
+  it('offers 720p alone in Safari on an iPad, which says it’s a Mac (the owner, 1 Jan 2027)', async () => {
+    const mac =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15';
+    vi.stubGlobal(
+      'navigator',
+      new Proxy(navigator, {
+        get: (real, name) => {
+          if (name === 'userAgent') return mac;
+          if (name === 'maxTouchPoints') return 5;
+          const value: unknown = Reflect.get(real, name, real);
+          return typeof value === 'function' ? value.bind(real) : value;
+        },
+      }),
+    );
+    try {
+      harness();
+      await userEvent.click(await screen.findByRole('button', { name: 'Export film' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Export film' });
+      expect(within(dialog).getByText('Size of the picture: 720p')).toBeTruthy();
+      expect(within(dialog).queryByRole('radio', { name: '1080p' })).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('measures a film that waits again only while nothing else runs it (S1, WP11.8)', async () => {
     let hiddenMade = 0;
     let letThrough = () => {};

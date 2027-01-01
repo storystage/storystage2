@@ -62,7 +62,7 @@ export const splashdown: StarterSpec = {
       // The astronaut's own breathing, from climbing in until the sea. There's no air on the Moon or
       // in space to carry a rocket's roar, so this is what the astronaut hears.
       background: [
-        { ...allAlong('freesound/Effect/breathing-in-a-spacesuit', 15.812, 0.35), start: 12.3 },
+        { ...allAlong('freesound/Effect/breathing-in-a-spacesuit', 15.812, 0.175), start: 12.3 },
       ],
       arcPart: 'beginning',
       variables: [{ name: 'seconds', type: 'Number', value: 5 }],

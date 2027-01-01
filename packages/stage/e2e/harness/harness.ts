@@ -1275,6 +1275,128 @@ async function goLive(quality: 'low' | 'standard' = 'standard') {
 }
 
 /**
+ * One visit there and back, as the studio does it (1 Jan 2027): the Production stage's picture, then
+ * the Screening room's, with the hidden stage that measures the film beside it, and `play` seconds
+ * of it. Each stage is let go of before the next view's is made, and the hidden one as soon as it has
+ * measured. `dropped` counts the times the browser took a picture's WebGL away, even if it came back.
+ */
+async function visit(
+  cast: readonly { url: string; class: 'Biped' | 'Prop' }[],
+  play: number,
+  renderer: 'auto' | 'webgpu' | 'webgl2' = 'webgl2',
+  [width, height]: readonly [number, number] = [W, H],
+) {
+  const named = cast.map((c, i) => ({ ...c, id: backstageId(`test/${c.class}/visit-${i}`) }));
+  const models: ModelSource = {
+    find: (id) => {
+      const c = named.find((n) => n.id === id);
+      return c ? { url: c.url, joints: c.class === 'Biped' ? [] : 'prop-only' } : null;
+    },
+  };
+  const beyond = objectId('beyond');
+  const place = (x: number, z: number) => ({ ...IDENTITY, position: { x, y: 0, z } });
+  // People in front, things behind them, each in a row.
+  const row = (kind: 'Biped' | 'Prop', z: number) =>
+    named
+      .filter((c) => c.class === kind)
+      .map(({ id }, i, all) => ({
+        id: objectId(`${kind === 'Biped' ? 'p' : 't'}${i}`),
+        model: id,
+        class: kind,
+        transform: place((i - (all.length - 1) / 2) * 1.5, z),
+      }));
+  const setup: SceneSetup = {
+    backdrop: BACKDROP_TEMPLATES.find((t) => t.id === 'grass')!.backdrop,
+    objects: [...row('Biped', 0), ...row('Prop', 4)],
+    camera: { transform: { ...IDENTITY, position: { x: 0, y: 2, z: -6 } } },
+    markers: [{ id: beyond, transform: place(0, 14) }],
+  };
+  let dropped = 0;
+  const open = async (hidden: boolean) => {
+    const canvas = document.createElement('canvas');
+    if (hidden) {
+      canvas.width = 1280;
+      canvas.height = 720;
+    } else {
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      document.body.append(canvas);
+    }
+    const lost = () => void dropped++;
+    canvas.addEventListener('webglcontextlost', lost);
+    const stage = await createBabylonStage({
+      canvas,
+      models,
+      offscreen: hidden,
+      renderer: hidden ? 'webgl2' : renderer,
+    });
+    if (!hidden) stage.startLive();
+    const close = () => {
+      canvas.removeEventListener('webglcontextlost', lost);
+      stage.dispose();
+      canvas.remove();
+    };
+    return { stage, close };
+  };
+  const loaded = async ({ stage }: Awaited<ReturnType<typeof open>>, from: number) => {
+    await stage.load(setup);
+    noneMissing(stage);
+    return Math.round(performance.now() - from);
+  };
+  // A picture that's one colour shows nothing. This fails too if the graphics have gone.
+  const shows = async ({ stage }: Awaited<ReturnType<typeof open>>) => {
+    const { data } = await stage.renderFrame();
+    const colours = new Set<number>();
+    for (let i = 0; i < data.length; i += 4 * 997)
+      colours.add((data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!);
+    return colours.size > 20;
+  };
+
+  let start = performance.now();
+  const production = await open(false);
+  let productionMs: number;
+  let productionShows: boolean;
+  try {
+    productionMs = await loaded(production, start);
+    await playLive(production.stage, 0, 1);
+    productionShows = await shows(production);
+  } finally {
+    production.close();
+  }
+
+  start = performance.now();
+  const screening = await open(false);
+  try {
+    const hidden = await open(true);
+    try {
+      await loaded(hidden, start);
+    } finally {
+      hidden.close();
+    }
+    const screeningMs = await loaded(screening, start);
+    const { stage } = screening;
+    const command = commandsFor(stage);
+    stage.schedule(
+      setup.objects
+        .filter((o) => o.class === 'Biped')
+        .map(({ id }) => command({ object: id, kind: 'walk', to: beyond, gait: 'walk' }, 0)),
+    );
+    const live = await playLive(stage, 0, play);
+    return {
+      renderer: stage.renderer,
+      productionMs,
+      screeningMs,
+      fps: live.fps,
+      slowest: live.slowest,
+      shows: productionShows && (await shows(screening)),
+      dropped,
+    };
+  } finally {
+    screening.close();
+  }
+}
+
+/**
  * What view and occlusion events would cost each frame, in microseconds, for decision 0051.
  * Alice's tests, on boxes round the objects: view projects each box's eight corners through the
  * camera, and occlusion also compares the picture rectangles of every pair. Nothing is drawn.
@@ -2767,6 +2889,26 @@ function spread(times: readonly number[]) {
   return { mean: Math.round(mean * 100) / 100, p95: Math.round(p95 * 100) / 100 };
 }
 
+/** Makes commands that take as long as their actions do by themselves, as a block asks for it. */
+function commandsFor(stage: Awaited<ReturnType<typeof createBabylonStage>>) {
+  let seq = 0;
+  return (c: object, start: number): StageCommand => {
+    const timed = {
+      seq: seq++,
+      start: micros(start),
+      duration: 0,
+      style: 'beginAndEndGently',
+      ...c,
+    } as StageCommand;
+    const { seq: _s, start: at, duration: _d, style: _st, ...action } = timed;
+    void _s;
+    void _d;
+    void _st;
+    const own = stage.answer({ kind: 'naturalDuration', action, at } as StageQuery).value as number;
+    return { ...timed, duration: Math.max(own, micros(1)) };
+  };
+}
+
 /**
  * WP4c and WP8.3: what characters cost each frame. `count` humanoids (the small one in
  * `tiny-model.ts`, or the model at `url`) stand, then walk round a wall looking at the first
@@ -2827,22 +2969,7 @@ async function characterCost(
     ],
   };
   const run = (from: number) => timeFrames(stage, from, Math.round(seconds * 30));
-  let seq = 0;
-  const command = (c: object, start: number): StageCommand => {
-    const timed = {
-      seq: seq++,
-      start: micros(start),
-      duration: 0,
-      style: 'beginAndEndGently',
-      ...c,
-    } as StageCommand;
-    const { seq: _s, start: at, duration: _d, style: _st, ...action } = timed;
-    void _s;
-    void _d;
-    void _st;
-    const own = stage.answer({ kind: 'naturalDuration', action, at } as StageQuery).value as number;
-    return { ...timed, duration: Math.max(own, micros(1)) };
-  };
+  const command = commandsFor(stage);
 
   const loadStart = performance.now();
   await stage.load(setup);
@@ -3164,6 +3291,7 @@ Object.assign(window, {
     jointPictureCheck,
     eventCost,
     characterCost,
+    visit,
     effectCost,
     lookCheck,
     tallBlurCheck,
