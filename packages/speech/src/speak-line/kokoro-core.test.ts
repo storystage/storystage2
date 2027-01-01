@@ -41,6 +41,59 @@ describe('KokoroCore.phonemes', () => {
   });
 });
 
+describe('KokoroCore.phonemes: apostrophes', () => {
+  // From the CMU dictionary. It has no "penguin's", and it has an "ill".
+  const words = {
+    "I'LL": 'ˈIl',
+    ILL: 'ˈɪl',
+    "DON'T": 'dˈOnt',
+    "WE'LL": 'wˈil',
+    WELL: 'wˈɛl',
+    "FATHER'S": 'fˈɑðɜɹz',
+    PENGUIN: 'pˈɛŋɡwən',
+    WITCH: 'wˈɪʧ',
+    GO: 'ɡˈO',
+  };
+  const k = new KokoroCore(
+    {
+      tokenizer,
+      dictionary: Object.entries(words)
+        .map(([word, sound]) => `${word}\t${sound}`)
+        .join('\n'),
+      rp: '',
+    },
+    { run: async () => new Float32Array() },
+    async () => new Float32Array(),
+  );
+
+  it.each(['american', 'british'] as const)('says I’ll, not ill, in an %s voice', (accent) => {
+    expect(k.phonemes('I’ll', accent)).toBe('ˈIl');
+    for (const word of ["I'll", "don't", "we'll", "penguin's", "witch's", "aren't", "Ziggy's"])
+      expect(k.phonemes(word.replace("'", '’'), accent), word).toBe(k.phonemes(word, accent));
+  });
+
+  it('finds a word with a single quote on it', () => {
+    expect(k.phonemes('‘I’ll go’', 'american')).toBe('ˈIl ɡˈO');
+    expect(k.phonemes("'I'll go'", 'american')).toBe('ˈIl ɡˈO');
+  });
+
+  it('says a possessive the dictionary hasn’t got as its word, with the right ending', () => {
+    expect(k.phonemes('penguin’s', 'american')).toBe('pˈɛŋɡwənz');
+    expect(k.phonemes('witch’s', 'american')).toBe('wˈɪʧɪz');
+    expect(k.phonemes('Ziggy’s', 'american')).toBe('zɪɡiz'); // by the letter rules
+  });
+
+  it('is British for British voices: father’s, aren’t and weren’t', () => {
+    expect(k.phonemes('father’s', 'british')).toBe('fˈɑːðəz');
+    expect(k.phonemes('aren’t', 'british')).toBe('ˈɑːnt');
+    expect(k.phonemes('weren’t', 'british')).toBe('wˈɜːnt');
+  });
+
+  it('leaves the line itself alone, for its captions', () => {
+    expect(k.parts('I’ll go.', 'british')).toEqual(['I’ll go.']);
+  });
+});
+
 describe('KokoroCore.tokens', () => {
   it('numbers each phoneme Kokoro knows, skipping any it doesn’t', () => {
     const { core: k } = core();
