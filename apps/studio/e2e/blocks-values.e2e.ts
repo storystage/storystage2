@@ -3,7 +3,15 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { nodeId, type Expression } from '@storystage/ast';
 import { demoProduction, saveProduction, type Production } from '@storystage/production';
 import { openFilm, savedProgram, switchTo } from './parity/film.ts';
-import { answerByPointer, blocksChip, blocksValue, inView, tilesPill } from './parity/ways.ts';
+import {
+  answerByPointer,
+  blocksChip,
+  blocksValue,
+  inView,
+  isFocused,
+  pressUntil,
+  tilesPill,
+} from './parity/ways.ts';
 
 // The Blocks editor's value chips in a browser (docs/spec/14-editors.md sections 2.3 and 3i):
 // Blockly's own drop-down on a chip opens and changes the value as one step, and a turn's left
@@ -288,11 +296,19 @@ test('a colour can be set by its code, in both editors (spec 14, 2.3 item 10)', 
     page.locator('.pr-workspace .ss_enum_Color:not(.blocklyFlyout *)').first(),
   ).toHaveText(/red/);
 
-  await blocksChip(page, PAINT).click();
-  await answerByPointer(page, 'paint', 'Type a colour code…');
+  // By keyboard alone: the value has the focus back, and Enter opens the menu on it. The code is
+  // below the colours, and the focus is on the value again once it's set.
+  const focused = page.locator('.pr-workspace [aria-label^="dropdown:"]:focus');
+  await expect(focused).toHaveText(/red/);
+  await page.keyboard.press('Enter');
+  const menu = page.getByRole('menu', { name: 'paint', exact: true });
+  const typed = menu.getByRole('menuitemradio', { name: 'Type a colour code…' });
+  await pressUntil(page, 'ArrowDown', () => isFocused(typed));
+  await page.keyboard.press('Enter');
   await expect(code).toBeFocused();
   await page.keyboard.type('3a7bd5');
   await page.keyboard.press('Enter');
+  await expect(focused).toHaveText(/mixed\sblue/);
   await expect(undoButton(page)).toHaveText('Undo: Change red to mixed blue in penguin paint');
   expect(JSON.stringify(await savedProgram(page))).toContain('"value":"#3a7bd5"');
 
