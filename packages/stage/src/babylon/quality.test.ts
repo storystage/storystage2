@@ -2,7 +2,7 @@ import { SCENE_BUDGET } from '@storystage/backstage';
 import { describe, expect, it } from 'vitest';
 import { SETUP } from '../testing/conformance.ts';
 import { headlessEngine } from './headless.ts';
-import { QUALITY, inSafarisEngine, pickRenderer } from './quality.ts';
+import { QUALITY, inSafarisEngine, onIPadOrIPhone, pickRenderer } from './quality.ts';
 import { BabylonStage } from './stage.ts';
 
 describe('the renderer', () => {
@@ -36,6 +36,21 @@ describe('the renderer', () => {
     const browser = { vendor, userAgent: `Mozilla/5.0 ${name}` };
     expect(inSafarisEngine(browser)).toBe(safari);
     expect(pickRenderer('auto', true, inSafarisEngine(browser))).toBe(safari ? 'webgl2' : 'webgpu');
+  });
+
+  it('knows an iPad or iPhone from a Mac, and from other touch screens', () => {
+    const safari = 'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15';
+    const mac = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${safari}`;
+    expect(onIPadOrIPhone({ userAgent: mac, maxTouchPoints: 5 })).toBe(true);
+    expect(onIPadOrIPhone({ userAgent: mac, maxTouchPoints: 0 })).toBe(false);
+    const mobile = `Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) ${safari}`;
+    expect(onIPadOrIPhone({ userAgent: mobile, maxTouchPoints: 5 })).toBe(true);
+    const phone = `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) ${safari}`;
+    expect(onIPadOrIPhone({ userAgent: phone, maxTouchPoints: 5 })).toBe(true);
+    for (const other of ['X11; CrOS x86_64 14541.0.0', 'Windows NT 10.0; Win64; x64'])
+      expect(onIPadOrIPhone({ userAgent: `Mozilla/5.0 (${other})`, maxTouchPoints: 10 })).toBe(
+        false,
+      );
   });
 });
 

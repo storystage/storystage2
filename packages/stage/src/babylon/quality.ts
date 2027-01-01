@@ -26,6 +26,17 @@ export const QUALITY: Readonly<Record<Quality, QualitySettings>> = {
 };
 
 /**
+ * Whether this is an iPad or an iPhone, for what those can't do and a Mac can. Safari on an iPad calls
+ * itself a Mac, but no Mac has a touch screen. Which renderer to use is asked of `inSafarisEngine`.
+ */
+export function onIPadOrIPhone(device: { userAgent: string; maxTouchPoints: number }): boolean {
+  return (
+    /iPad|iPhone/.test(device.userAgent) ||
+    (/Macintosh/.test(device.userAgent) && device.maxTouchPoints > 1)
+  );
+}
+
+/**
  * Whether Safari's engine draws the page: in Safari on a Mac, an iPad or an iPhone, and in our Mac
  * app. Told by the browser's maker, not its name: an app's page needn't say "Safari", and an iPad
  * calls itself a Mac. Chrome and Edge on a Mac have another engine, and say "Google Inc.".
