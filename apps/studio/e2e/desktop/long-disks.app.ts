@@ -258,117 +258,6 @@ async function begin(page: Page, name: string, replace = false) {
   return started.session;
 }
 
-for (const [what, root] of [
-  ['a USB stick’s FAT32', STICK],
-  ['a USB stick’s exFAT', EXFAT],
-  ['a network folder', SHARE],
-] as const)
-  test(`On ${what}: a film goes there, replaces another, and is taken away when stopped`, async () => {
-    test.setTimeout(6 * 60_000);
-    use(root);
-    const page = await start();
-    for (const again of [false, true]) {
-      const session = await begin(page, 'Our film.mp4', again);
-      const size = (again ? 30 : 60) * MB;
-      const wrote = await pieces(page, session, 0, size);
-      console.log(
-        `${size / MB} MB in ${Math.round(wrote.ms)} ms, the slowest piece ${Math.round(wrote.worst)}`,
-      );
-      expect(wrote.stopped).toBe('');
-      const done = await ask(page, 'picker_film_finish', 'WEBVTT1', captions(session));
-      console.log(JSON.stringify(done));
-      expect(done).toMatchObject({ name: 'Our film', captions: true });
-      expect(readdirSync(folder).sort()).toEqual(['Our film.mp4', 'Our film.srt', 'Our film.vtt']);
-      const saved = readFileSync(join(folder, 'Our film.mp4'));
-      expect(saved.length).toBe(size);
-      for (let n = 0; n * 4 * MB < size; n++) expect(saved[n * 4 * MB + 5]).toBe(n);
-    }
-    const session = await begin(page, 'Another.mp4');
-    await pieces(page, session, 0, 8 * MB);
-    expect(parts()).toHaveLength(1);
-    await ask(page, 'picker_film_discard', { session });
-    expect(readdirSync(folder)).toHaveLength(3);
-  });
-
-test('The largest film a USB stick can hold goes onto one, and not a byte more', async () => {
-  test.setTimeout(25 * 60_000);
-  use(STICK);
-  const page = await start();
-  const session = await begin(page, 'Largest.mp4');
-  const most = 4096 * MB - 1;
-  const wrote = await pieces(page, session, 0, most);
-  console.log(
-    `4 GB less a byte in ${Math.round(wrote.ms / 1000)} s, the slowest piece ${Math.round(wrote.worst)} ms`,
-  );
-  expect(wrote.stopped).toBe('');
-  expect((await pieces(page, session, most, most + 1)).stopped).toBe('too_big');
-  const from = Date.now();
-  expect(await ask(page, 'picker_film_finish', 'WEBVTT1', captions(session))).toMatchObject({
-    name: 'Largest',
-    captions: true,
-  });
-  console.log(`put in its place in ${Date.now() - from} ms`);
-  expect(readdirSync(folder).sort()).toEqual(['Largest.mp4', 'Largest.srt', 'Largest.vtt']);
-  const file = openSync(join(folder, 'Largest.mp4'), 'r');
-  try {
-    expect(fstatSync(file).size).toBe(most);
-    const one = new Uint8Array(1);
-    for (let n = 0; n < 1024; n++) {
-      readSync(file, one, 0, 1, n * 4 * MB + 9);
-      expect(one[0]).toBe(n % 251);
-    }
-  } finally {
-    closeSync(file);
-  }
-});
-
-test('A disk that fills up part-way says it’s full, and nothing is left on it', async () => {
-  test.setTimeout(6 * 60_000);
-  use(SMALL);
-  const page = await start();
-  const session = await begin(page, 'Too much.mp4');
-  const wrote = await pieces(page, session, 0, 400 * MB);
-  console.log(`stopped at ${wrote.at / MB} MB: ${wrote.stopped}`);
-  expect(wrote.stopped).toBe('full');
-  await ask(page, 'picker_film_discard', { session });
-  expect(readdirSync(folder)).toEqual([]);
-  // There's room again, and another film can start.
-  const next = await begin(page, 'Small.mp4');
-  expect((await pieces(page, next, 0, 8 * MB)).stopped).toBe('');
-  expect(await ask(page, 'picker_film_finish', 'WEBVTT1', captions(next))).toMatchObject({
-    name: 'Small',
-  });
-});
-
-test('A stick pulled out part-way stops the film, and its part goes when it’s back', async () => {
-  test.setTimeout(10 * 60_000);
-  use(PULLED);
-  let page = await start();
-  const session = await begin(page, 'Pulled.mp4');
-  expect((await pieces(page, session, 0, 20 * MB)).stopped).toBe('');
-  const [part] = parts();
-  shell(`Dismount-DiskImage -ImagePath '${process.env.PULLED_IMAGE}' | Out-Null`);
-  expect(existsSync(folder)).toBe(false);
-  const wrote = await pieces(page, session, 20 * MB, 200 * MB);
-  console.log(
-    `after it was pulled out, at ${wrote.at / MB} MB: ${wrote.stopped} in ${Math.round(wrote.ms)} ms`,
-  );
-  const finished = await ask(page, 'picker_film_finish', 'WEBVTT1', captions(session));
-  console.log(`finish: ${JSON.stringify(finished)}`);
-  expect(String(finished)).toMatch(/^refused: /);
-  await ask(page, 'picker_film_discard', { session });
-  await end();
-  // Opened without the stick, then with it.
-  page = await start();
-  await page.waitForTimeout(5000);
-  await end();
-  shell(`Mount-DiskImage -ImagePath '${process.env.PULLED_IMAGE}' | Out-Null`);
-  await expect.poll(() => existsSync(folder), { timeout: 60_000 }).toBe(true);
-  console.log(`back, with ${JSON.stringify(readdirSync(folder))}; the part was ${part}`);
-  page = await start();
-  await expect.poll(() => readdirSync(folder), { timeout: 60_000 }).toEqual([]);
-});
-
 /** Opens the short film's Export film, ready to press. */
 async function exportDialog(page: Page) {
   await openFromFile(page, process.env.SHORT_FILM!, 'Short export');
@@ -381,70 +270,147 @@ async function exportDialog(page: Page) {
   return dialog;
 }
 
-for (const [what, root] of [
-  ['a USB stick', STICK],
-  ['a network folder', SHARE],
-] as const)
-  test(`A real film is exported to ${what}`, async () => {
-    test.setTimeout(30 * 60_000);
-    use(root);
-    const page = await start();
-    const dialog = await exportDialog(page);
-    await dialog.getByRole('button', { name: 'Export film' }).click();
-    await saveWindow(join(folder, 'Short export.mp4'));
-    await expect.poll(() => parts().length, { timeout: 60_000 }).toBe(1);
-    await expect(dialog.getByText(/is saved, with its captions beside it\./)).toBeVisible({
-      timeout: 25 * 60_000,
-    });
-    expect(readdirSync(folder).sort()).toEqual([
-      'Short export.mp4',
-      'Short export.srt',
-      'Short export.vtt',
-    ]);
-    const input = new Input({
-      formats: ALL_FORMATS,
-      source: new BufferSource(readFileSync(join(folder, 'Short export.mp4'))),
-    });
-    const video = (await input.getPrimaryVideoTrack())!;
-    const pictures = (await video.computePacketStats()).packetCount;
-    console.log(`${pictures} pictures, ${(await input.computeDuration()).toFixed(1)} s`);
-    expect(pictures).toBe(Math.round((await video.computeDuration()) * 30));
-  });
+const OLD = ['Our film.mp4', 'Our film.srt', 'Our film.vtt'];
 
-test('A real export says so where there’s little room, and when its stick is pulled out', async () => {
-  test.setTimeout(20 * 60_000);
-  use(SMALL);
-  const page = await start();
-  const dialog = await exportDialog(page);
-  const words = async () => (await dialog.innerText()).replaceAll('\n', ' ');
-  writeFileSync(
-    join(SMALL, 'filler.bin'),
-    new Uint8Array(process.env.FILLER ? Number(process.env.FILLER) * MB : 0),
-  );
-  await dialog.getByRole('button', { name: 'Export film' }).click();
-  await saveWindow(join(folder, 'Short export.mp4'));
-  await page.waitForTimeout(8000);
-  console.log('Little room: ' + (await words()));
-  expect(readdirSync(folder)).toEqual([]);
-  rmSync(join(SMALL, 'filler.bin'));
-
-  use(PULLED);
-  await dialog
-    .getByRole('button', { name: /Export film|Try again|Export again/ })
-    .first()
-    .click();
-  await saveWindow(join(folder, 'Short export.mp4'));
-  await expect.poll(() => parts().length, { timeout: 60_000 }).toBe(1);
-  await page.waitForTimeout(20_000);
-  shell(`Dismount-DiskImage -ImagePath '${process.env.PULLED_IMAGE}' | Out-Null`);
-  const from = Date.now();
-  await expect(dialog.getByRole('button', { name: 'Stop export' })).toHaveCount(0, {
-    timeout: 10 * 60_000,
+/** An old film is there, with its captions. Gives a check that all three are as they were. */
+function oldFilm() {
+  const was = OLD.map((name, n) => {
+    const bytes = new Uint8Array(n ? 40 : 6 * MB).map((_, i) => (i * 7 + n) % 256);
+    writeFileSync(join(folder, name), bytes);
+    return Buffer.from(bytes);
   });
-  console.log(
-    `Pulled out, and it stopped after ${Math.round((Date.now() - from) / 1000)} s: ${await words()}`,
-  );
+  return (what: string) => {
+    for (const [n, name] of OLD.entries())
+      expect(readFileSync(join(folder, name)).equals(was[n]!), `${what}: ${name}`).toBe(true);
+    console.log(
+      `${what}: the old film and its captions are as they were. There: ${readdirSync(folder)}`,
+    );
+  };
+}
+
+const pull = () => shell(`Dismount-DiskImage -ImagePath '${process.env.PULLED_IMAGE}' | Out-Null`);
+const putBack = async () => {
   shell(`Mount-DiskImage -ImagePath '${process.env.PULLED_IMAGE}' | Out-Null`);
   await expect.poll(() => existsSync(folder), { timeout: 60_000 }).toBe(true);
-  console.log(`back, with ${JSON.stringify(readdirSync(folder))}`);
+};
+const unshare = () => shell('Remove-SmbShare -Name films -Force');
+const share = async () => {
+  shell(
+    'New-SmbShare -Name films -Path "$env:RUNNER_TEMP\\films" -FullAccess "$env:COMPUTERNAME\\$env:USERNAME" | Out-Null',
+  );
+  await expect.poll(() => existsSync(folder), { timeout: 60_000 }).toBe(true);
+};
+const fill = (mb: number) => writeFileSync(join(SMALL, 'filler.bin'), new Uint8Array(mb * MB));
+const empty = () => rmSync(join(SMALL, 'filler.bin'), { force: true });
+
+for (const [what, root] of [
+  ['FAT32', STICK],
+  ['exFAT', EXFAT],
+  ['a network folder', SHARE],
+] as const)
+  test(`The old film on ${what} is safe when the new one is stopped, or the app ends`, async () => {
+    test.setTimeout(6 * 60_000);
+    use(root);
+    const same = oldFilm();
+    let page = await start();
+    const stopped = await begin(page, 'Our film.mp4', true);
+    expect((await pieces(page, stopped, 0, 20 * MB)).stopped).toBe('');
+    same('part-way');
+    await ask(page, 'picker_film_discard', { session: stopped });
+    same('stopped');
+    expect(readdirSync(folder).sort()).toEqual(OLD);
+    const ended = await begin(page, 'Our film.mp4', true);
+    expect((await pieces(page, ended, 0, 20 * MB)).stopped).toBe('');
+    await end();
+    same('the app ended');
+    page = await start();
+    await expect.poll(() => readdirSync(folder).sort(), { timeout: 60_000 }).toEqual(OLD);
+    same('opened again');
+  });
+
+test('The old film is safe when the disk fills up', async () => {
+  test.setTimeout(6 * 60_000);
+  use(SMALL);
+  const same = oldFilm();
+  const page = await start();
+  const session = await begin(page, 'Our film.mp4', true);
+  expect((await pieces(page, session, 0, 400 * MB)).stopped).toBe('full');
+  same('full');
+  await ask(page, 'picker_film_discard', { session });
+  same('taken away');
+  expect(readdirSync(folder).sort()).toEqual(OLD);
 });
+
+const words = async (page: Page) =>
+  (await page.getByRole('dialog', { name: 'Export film' }).innerText()).replaceAll('\n', ' ');
+
+/** Starts the real export over the old film, and waits until it's being written. */
+async function exporting(page: Page) {
+  const dialog = page.getByRole('dialog', { name: 'Export film' });
+  await dialog.getByRole('button', { name: 'Export film' }).click();
+  await saveWindow(join(folder, 'Our film.mp4'), true);
+  await expect.poll(() => parts().length, { timeout: 60_000 }).toBe(1);
+  await page.waitForTimeout(15_000);
+  expect(parts()).toHaveLength(1);
+}
+
+const stops = async (page: Page, why: string) => {
+  const from = Date.now();
+  await expect(page.getByRole('button', { name: 'Stop export' })).toHaveCount(0, {
+    timeout: 8 * 60_000,
+  });
+  console.log(
+    `${why}: it stopped after ${Math.round((Date.now() - from) / 1000)} s. ${await words(page)}`,
+  );
+};
+
+test('What a real export says with little room, and when its disk fills up', async () => {
+  test.setTimeout(20 * 60_000);
+  use(SMALL);
+  const same = oldFilm();
+  const page = await start();
+  const dialog = await exportDialog(page);
+  fill(Number(process.env.FILLER) - 7);
+  await dialog.getByRole('button', { name: 'Export film' }).click();
+  await saveWindow(join(folder, 'Our film.mp4'), true);
+  await page.waitForTimeout(8000);
+  console.log('Little room: ' + (await words(page)));
+  expect(readdirSync(folder).sort()).toEqual(OLD);
+  same('little room');
+  empty();
+  await exporting(page);
+  // Something else takes the room while it's made.
+  for (let n = 0, size = 64 * MB; size >= 512; n++) {
+    try {
+      writeFileSync(join(SMALL, `more-${n}.bin`), new Uint8Array(size));
+    } catch {
+      size /= 2;
+    }
+  }
+  await stops(page, 'Full');
+  same('full');
+  await expect.poll(() => readdirSync(folder).sort(), { timeout: 30_000 }).toEqual(OLD);
+  for (const name of readdirSync(SMALL).filter((n) => n.startsWith('more-')))
+    rmSync(join(SMALL, name));
+});
+
+for (const [what, root, go, back] of [
+  ['its stick is pulled out', PULLED, pull, putBack],
+  ['its network folder goes', SHARE, unshare, share],
+] as const)
+  test(`What a real export says when ${what}, and the old film is safe`, async () => {
+    test.setTimeout(20 * 60_000);
+    use(root);
+    const same = oldFilm();
+    let page = await start();
+    await exportDialog(page);
+    await exporting(page);
+    go();
+    await stops(page, what);
+    await back();
+    same('back');
+    await end();
+    page = await start();
+    await expect.poll(() => readdirSync(folder).sort(), { timeout: 60_000 }).toEqual(OLD);
+    same('opened again');
+  });

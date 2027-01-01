@@ -60,7 +60,7 @@ jobs:
           SMALL: 'W:\'
           PULLED: 'P:\'
           SHARE: '\\localhost\films\'
-          FILLER: 185
+          FILLER: 191
         run: |
           export PULLED_IMAGE="$RUNNER_TEMP\PULLED.vhdx"
           pnpm exec playwright test -c apps/studio/e2e/desktop/playwright.config.ts long-disks --retries=0
