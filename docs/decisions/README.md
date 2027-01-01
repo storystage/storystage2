@@ -88,3 +88,4 @@ Settled decisions change only by the owner. To propose a change, open an issue l
 | [0106](0106-mac-app.md) | A Mac app, for a tester first and for everyone once Apple has checked it (changes 0080, point 3) | 27 Dec 2026 |
 | [0107](0107-watching-in-vr.md) | Watching in a VR headset: a trial first, then "Watch in VR" and the Meta Store | 29 Dec 2026 |
 | [0108](0108-more-starters-and-locked-methods.md) | More story starters, lists that a scene keeps, and methods that can be locked (changes 0105, point 5, H) | 30 Dec 2026 |
+| [0109](0109-moved-joints-and-clear-grounds.md) | Joints that move, and see-through grounds, in films from Alice (changes 0051 for those films) | 31 Dec 2026 |
