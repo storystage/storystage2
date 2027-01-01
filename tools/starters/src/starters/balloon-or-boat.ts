@@ -56,11 +56,11 @@ const island: ObjectSpec = {
 };
 
 /** Rabbit's answer to the viewer's choice, then the scene it leads to. */
-const chosen = (words: string, scene: string): readonly Code[] => [
-  voiced('rabbit', words),
+const chosen = (words: string, scene: string, seconds?: number): readonly Code[] => [
+  voiced('rabbit', words, undefined, seconds),
   call('this', 'goToScene', [scene]),
 ];
-const byBalloon = chosen('The balloon! Up we go!', 'sky');
+const byBalloon = chosen("The balloon! Let's fly!", 'sky', 2.5);
 const byBoat = chosen('The boat! All aboard!', 'sea');
 
 const clicked = (object: string, body: readonly Code[]): ListenerSpec => ({

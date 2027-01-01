@@ -163,7 +163,7 @@ export const whoTookTheApple: StarterSpec = {
         voiced('juanita', 'Not me! I was in the garden.', 'f2-3'),
         call('autumn', 'turnToFace', ['rat'], {}, 'f2-4'),
         call('camera', 'frameShot', ['closeUp', 'rat'], {}, 'f2-4'),
-        voiced('rat', 'Apple? What apple?', 'f2-4'),
+        voiced('rat', "Apple? I can't see an apple!", 'f2-4'),
       ],
       frames: [
         {
@@ -194,7 +194,7 @@ export const whoTookTheApple: StarterSpec = {
           name: 'f2-4',
           caption: 'Was it the rat?',
           shot: 'closeUp',
-          seconds: 4,
+          seconds: 5,
           sketches: [{ object: 'rat', x: 0.5, y: 0.6, scale: 2, facing: 'front' }],
         },
       ],
@@ -202,7 +202,7 @@ export const whoTookTheApple: StarterSpec = {
         { text: 'Autumn the dog sniffs round the table for clues, then asks each suspect.' },
         { character: 'Cat', text: 'Not me! I only eat fish.', frame: 'f2-2' },
         { character: 'Juanita', text: 'Not me! I was in the garden.', frame: 'f2-3' },
-        { character: 'Rat', text: 'Apple? What apple?', frame: 'f2-4' },
+        { character: 'Rat', text: "Apple? I can't see an apple!", frame: 'f2-4' },
       ],
     },
     {
@@ -244,7 +244,10 @@ export const whoTookTheApple: StarterSpec = {
         {
           event: 'clickOnObject',
           details: { setOfVisuals: 'rat' },
-          body: [call('rat', 'turnToFace', ['apple']), voiced('rat', 'Crunch! I mean… nothing.')],
+          body: [
+            call('rat', 'turnToFace', ['apple']),
+            voiced('rat', 'Crunch! I mean… nothing.', undefined, 2.5),
+          ],
         },
       ],
       frames: [
