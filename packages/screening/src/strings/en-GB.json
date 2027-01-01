@@ -58,7 +58,7 @@
   "export.1080p": "1080p",
   "export.4k": "4K",
   "export.only720p": "Size of the picture: 720p",
-  "export.only720pWhere": "On an iPad or iPhone, films are 720p. To make a 1080p film, save your film and open it in StoryStage on a computer.",
+  "export.only720pWhere": "On an iPad or iPhone, films are 720p. To make one in 1080p, choose Save a copy in the Film menu, then open the copy in StoryStage on a computer.",
   "export.no4k": "This computer can’t make films in 4K. Choose 1080p or 720p.",
   "export.tooLongFor4k": "This film is too long for 4K. A 4K film can be up to 2 and a half minutes, with its title and credits. Choose 1080p instead.",
   "export.about4k": "4K looks sharpest on a big screen, but takes much longer to make.",
