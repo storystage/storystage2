@@ -38,8 +38,9 @@ export function onIPad(device: { userAgent: string; maxTouchPoints: number }): b
 
 /**
  * The renderer to try first. A stage that asks for WebGPU on a device without it gets WebGL2, and so
- * does one on an iPad unless it asks for WebGPU by name: the reference iPad lost its graphics on
- * WebGPU as its ninth new stage in one page was drawn (1 Jan 2027).
+ * does one on an iPad unless it asks for WebGPU by name. The reference iPad lost its graphics on
+ * WebGPU at the tenth new stage in one page, with one person in each, and nothing had slowed down
+ * before (Safari 27.3.1, 1 Jan 2027). The studio makes a new stage each time a view opens.
  */
 export function pickRenderer(choice: RendererChoice, webgpu: boolean, iPad = false): Renderer {
   if (choice === 'auto' && iPad) return 'webgl2';

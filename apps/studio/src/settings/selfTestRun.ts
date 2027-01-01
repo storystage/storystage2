@@ -89,14 +89,15 @@ export async function runStudioSelfTest(o: StudioSelfTestOptions): Promise<Studi
 
 /**
  * The renderers this device has, for the scene state step (WP18.2): WebGL2 always, and WebGPU
- * where a WebGPU stage really starts (the stage falls back to WebGL2 without saying).
+ * where the studio draws with it and a WebGPU stage really starts (the stage falls back to WebGL2
+ * without saying, and always uses that on an iPad).
  */
 async function renderers(o: StudioSelfTestOptions): Promise<SelfTestRenderer[]> {
   const [{ createBabylonStage }, { hiddenCanvas }] = await Promise.all([
     import('@storystage/stage/babylon'),
     import('../stage/makeStage.ts'),
   ]);
-  const on = (renderer: 'webgl2' | 'webgpu') => () =>
+  const on = (renderer: 'webgl2' | 'webgpu' | 'auto') => () =>
     createBabylonStage({
       canvas: hiddenCanvas(),
       models: o.models.source,
@@ -106,7 +107,7 @@ async function renderers(o: StudioSelfTestOptions): Promise<SelfTestRenderer[]> 
   const list: SelfTestRenderer[] = [{ name: 'WebGL2', makeStage: on('webgl2') }];
   const gpu = (navigator as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
   if (gpu && (await gpu.requestAdapter().catch(() => null))) {
-    const tried = await on('webgpu')().catch(() => null);
+    const tried = await on('auto')().catch(() => null);
     if (tried?.renderer === 'webgpu') list.push({ name: 'WebGPU', makeStage: on('webgpu') });
     tried?.dispose();
   }
