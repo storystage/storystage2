@@ -12,6 +12,7 @@ import { inMemoryPorts, serve, type Timers } from '@storystage/runtime';
 import { newTrack, type Stage } from '@storystage/stage';
 import type { ModelSource } from '@storystage/stage/babylon';
 import { FakeStage } from '@storystage/stage/testing';
+import { withSetup } from '@storystage/staging';
 import {
   CAMERA,
   STORY_LIBRARY,
@@ -32,6 +33,7 @@ import { useStudio, type Studio } from '../studio.ts';
 import { modelFields, sceneType } from './characters.ts';
 import { ProductionStage } from './ProductionStage.tsx';
 import { stageFolds } from './folds.ts';
+import { withBackdrop } from './setup.ts';
 import { addTrack } from './tracks.ts';
 
 // Both cards beside the stage start rolled up; these tests use what's in them.
@@ -360,6 +362,88 @@ describe('editing the set-up on the scene view (07-ux 7.2)', () => {
     expect(shadows().checked).toBe(false);
     act(() => studio().undo());
     expect(shadows().checked).toBe(true);
+  });
+
+  it('says whether the Room can be seen into, one undo step each, only while there is one', async () => {
+    const user = userEvent.setup();
+    const { fake, studio } = await stage();
+    const load = vi.spyOn(fake(), 'load');
+    const open = () =>
+      screen.queryByRole<HTMLInputElement>('switch', { name: 'See into the Room from outside' });
+    const ground = (id: string) =>
+      act(() =>
+        studio().commit(
+          'Choose a ground',
+          withBackdrop(studio().production, studio().production.scenes[0]!.id, 'ground', id),
+        ),
+      );
+    expect(open()).toBeNull();
+    const shadows = screen.getByRole('switch', { name: 'Shadows in this scene' });
+    shadows.focus();
+    ground('storystage/Ground/room');
+    // It comes without moving the keyboard.
+    expect(document.activeElement).toBe(shadows);
+    // Solid walls to begin with, and the film says nothing about them.
+    expect(open()!.checked).toBe(false);
+    expect('roomOpen' in setupOf(studio()).backdrop).toBe(false);
+    expect(document.getElementById(open()!.getAttribute('aria-describedby')!)?.textContent).toBe(
+      'If the camera is outside, any wall or ceiling in its way is left out, like a doll’s house with an open side.',
+    );
+    const before = studio().production;
+    open()!.focus();
+    await user.keyboard(' ');
+    expect(open()!.checked).toBe(true);
+    expect(document.activeElement).toBe(open());
+    expect(setupOf(studio()).backdrop.roomOpen).toBe(true);
+    expect(studio().undoLabel).toBe('Turn on seeing into the Room in scene 1');
+    // Only this scene's, and the stage is given it.
+    expect(studio().production.scenes.slice(1)).toEqual(before.scenes.slice(1));
+    await waitFor(() =>
+      expect(load.mock.lastCall?.[0]).toMatchObject({ backdrop: { roomOpen: true } }),
+    );
+    // Off leaves the field out, so the film is as if it had never been changed.
+    await user.keyboard(' ');
+    expect(studio().undoLabel).toBe('Turn off seeing into the Room in scene 1');
+    expect(studio().production.scenes).toEqual(before.scenes);
+    act(() => studio().undo());
+    expect(open()!.checked).toBe(true);
+    // Another ground has no walls: the switch goes, and what it said with it.
+    ground('storystage/Ground/grass');
+    expect(open()).toBeNull();
+    expect('roomOpen' in setupOf(studio()).backdrop).toBe(false);
+    ground('storystage/Ground/room');
+    expect(open()!.checked).toBe(false);
+    // The Room chosen again when it's the ground already starts it afresh, solid too.
+    await user.click(open()!);
+    act(() =>
+      studio().commit(
+        'See through the ground',
+        withSetup(studio().production, studio().production.scenes[0]!.id, (setup) => ({
+          ...setup,
+          backdrop: { ...setup.backdrop, groundOpacity: 0.5 },
+        })),
+      ),
+    );
+    expect(setupOf(studio()).backdrop).toMatchObject({ roomOpen: true, groundOpacity: 0.5 });
+    ground('storystage/Ground/room');
+    expect(setupOf(studio()).backdrop).not.toHaveProperty('roomOpen');
+    expect(setupOf(studio()).backdrop).not.toHaveProperty('groundOpacity');
+  });
+
+  it('shows whether the Room can be seen into, but can’t change it, in a film that can’t be', async () => {
+    const { studio } = await stage();
+    const [first, ...rest] = example.scenes;
+    const backdrop = { ...first!.setup.backdrop, ground: 'storystage/Ground/room', roomOpen: true };
+    const seen = {
+      ...example,
+      scenes: [{ ...first!, setup: { ...first!.setup, backdrop } }, ...rest],
+    } as Production;
+    act(() => studio().open(seen, 'This film is for looking at.'));
+    const open = screen.getByRole<HTMLInputElement>('switch', {
+      name: 'See into the Room from outside',
+    });
+    expect(open.checked).toBe(true);
+    expect(open.disabled).toBe(true);
   });
 
   it('shows a film’s Shadows choice, but can’t change it, when the film can’t be changed', async () => {

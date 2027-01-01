@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { inFolder, standInFolder } from './filmFolder.ts';
 
 // A device's graphics can go while the studio is open: a busy or old one drops them, and a fault in
 // its graphics takes them from every page. The tab stays, the learner is told, and one button brings
@@ -70,6 +71,7 @@ const LOST = /^The picture stopped working, but your film is still open\./;
 test.beforeEach(async ({ page }) => {
   test.setTimeout(180_000);
   await keepGraphics(page);
+  await standInFolder(page);
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto('/?example');
 });
@@ -146,6 +148,8 @@ test('an export that loses them makes no film and says so, and the picture comes
   await expect(dialog.getByText(/^Something went wrong making the video file/)).toBeVisible({
     timeout: 60_000,
   });
+  // Nor is there part of one in the folder.
+  await expect.poll(() => inFolder(page)).toEqual({});
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Show the film again' }).click({ timeout: 20_000 });
   await expect(page.getByText('The picture is back.')).toBeAttached({ timeout: 60_000 });

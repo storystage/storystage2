@@ -70,3 +70,28 @@ it('says so when both the film and an exported film would be lost', async () => 
     'You’ll also lose your exported film',
   );
 });
+
+it('in the browser version, has the browser ask only while an exported film would be lost', () => {
+  let exporting = false;
+  function Page() {
+    return useClosing({
+      closing: null,
+      save: async () => true,
+      exporting: () => exporting,
+      problem: null,
+    });
+  }
+  const { unmount } = render(<Page />);
+  const asks = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+  expect(asks()).toBe(false);
+  exporting = true;
+  expect(asks()).toBe(true);
+  unmount();
+  expect(asks()).toBe(false);
+  // The desktop apps ask in their own window instead.
+  open(
+    async () => true,
+    () => true,
+  );
+  expect(asks()).toBe(false);
+});

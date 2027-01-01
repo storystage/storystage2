@@ -149,7 +149,34 @@ export function describeStageContract(name: string, make: () => Stage | Promise<
       }
     });
 
-    it("moves 'self' forward along the way the object faces when the move starts", async () => {
+    it("moves 'self' forward along the way the object faces at each moment, in a curve", async () => {
+      const stage = await loaded();
+      const [forward, left] = [
+        { x: 0, y: 0, z: 30 },
+        { x: 0, y: 1, z: 0 },
+      ];
+      stage.schedule([
+        cmd(0, 1, { object: dog, kind: 'translate', by: forward, space: 'self' }),
+        cmd(0, 1, { object: dog, kind: 'rotate', axis: left, turns: 0.25, space: 'self' }),
+      ]);
+      const { x, z } = SETUP.objects[1]!.transform.position;
+      const ways = [0.3, 0.5, 1, 4].map((s) => {
+        stage.seek(micros(s));
+        const { position, rotation } = stage.transform(dog);
+        return { ahead: position.z - z, left: position.x - x, turns: heading(rotation) };
+      });
+      // A quarter of a circle 30 m long, so 19.1 m from its middle everywhere.
+      const radius = 30 / (Math.PI / 2);
+      for (const { ahead, left } of ways) close(Math.hypot(left - radius, ahead), radius);
+      for (const { ahead, left, turns } of ways.slice(2)) {
+        // Well off the straight line, facing the new way.
+        close(ahead, radius);
+        close(left, radius);
+        close(turns, 0.25);
+      }
+    });
+
+    it("moves 'self' forward the new way after a turn", async () => {
       const stage = await loaded();
       stage.schedule([
         cmd(0, 1, {

@@ -413,9 +413,9 @@ describe('RoughCut', () => {
     ).toBeTruthy();
   });
 
-  it('says when the film is cut at 10 minutes', () => {
+  it('says when the film is cut at 15 minutes', () => {
     setup({ timeline: timeline({ end: { kind: 'cap' } }) });
-    expect(screen.getByText(/longer than 10 minutes/)).toBeTruthy();
+    expect(screen.getByText(/longer than 15 minutes/)).toBeTruthy();
   });
 
   it('says that a game goes on past the end of the bar, and what isn’t on it (S1, 30 Dec)', () => {
