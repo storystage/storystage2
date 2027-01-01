@@ -192,6 +192,11 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
     const sized = call(on(score), 'SModel', 'setSize', make('Size', 2, 7.3, 0.1));
     expect(lineOf(made(says('CAT'), sized, scale(1 / 12)))).toBeCloseTo(1.28);
     expect(lineOf(made(says('CAT'), scale(1 / 12), sized))).toBeCloseTo(12.8);
+    // They're 8% as thick as they are tall, whatever depth Alice says.
+    const thick = ({ model }: ReturnType<typeof made>) =>
+      typeof model === 'string' ? 0 : model.size!.z;
+    expect(thick(plain)).toBeCloseTo(0.08);
+    expect(thick(made(says('CAT'), sized))).toBeCloseTo(0.8);
     // One that says nothing yet shows nothing, not a labelled outline.
     expect(made().text).toBe('');
     const long = made(says('🦉'.repeat(1001)));
