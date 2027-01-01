@@ -61,6 +61,23 @@ describe('backdrops', () => {
     expect(template('grass').ground?.opacity).toBe(1);
   });
 
+  it("lets a film clear a ground, or make water solid, and leaves a room's floor", () => {
+    const ground = (id: string, groundOpacity?: number) => {
+      const { backdrop } = BACKDROP_TEMPLATES.find((t) => t.id === id)!;
+      return resolveBackdrop({
+        ...backdrop,
+        ...(groundOpacity === undefined ? {} : { groundOpacity }),
+      }).ground!;
+    };
+    expect(ground('grass', 0.3)).toEqual({ ...ground('grass'), opacity: 0.3, left: 0.3 });
+    expect(ground('grass', 0).opacity).toBe(0);
+    expect(ground('seaSurface', 1)).toMatchObject({ opacity: 1, left: 1 });
+    expect(ground('seaSurface', 0.35)).toMatchObject({ opacity: 0.35, left: 0.5 });
+    expect(ground('seaSurface').left).toBeUndefined();
+    expect(ground('room', 0.3)).toEqual(ground('room'));
+    expect(resolveBackdrop({ groundOpacity: 0.3 }).ground).toBeNull();
+  });
+
   it('gives the room walls and a ceiling', () => {
     expect(template('room').ground?.room).toBeDefined();
     expect(template('grass').ground?.room).toBeUndefined();
