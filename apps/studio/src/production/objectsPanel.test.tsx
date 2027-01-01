@@ -225,15 +225,86 @@ describe('an object’s colour (07-ux 7.2; the owner, 24 Dec 2026)', () => {
   it('keeps a colour that isn’t on the list, as an Alice world can have', async () => {
     const p = exampleProduction();
     const { object } = show(painted(p, '#336699'), first(p));
-    expect(colour()!.textContent).toContain('Another colour');
+    expect(colour()!.textContent).toContain('mixed dark blue (#336699)');
     await userEvent.click(colour()!);
     const list = screen.getByRole('listbox', { name: /Colour/ });
     const offered = within(list)
       .getAllByRole('option')
       .map((o) => o.textContent);
-    expect(offered.slice(0, 2)).toEqual(['Original colours', 'Another colour']);
+    expect(offered.slice(0, 2)).toEqual(['Original colours', 'mixed dark blue (#336699)']);
     await userEvent.keyboard('{Escape}');
     expect(object(first(p)).paint).toBe('#336699');
+  });
+
+  describe('by its code (the owner, 1 Jan 2027)', () => {
+    const box = () => screen.queryByRole<HTMLInputElement>('textbox', { name: 'Colour code' });
+    const WRONG =
+      'That isn’t a colour code. Type # and six characters, using only 0 to 9 and A to F.';
+    const open = async () => {
+      await userEvent.click(colour()!);
+      const all = screen.getAllByRole('option');
+      expect(all.at(-1)!.textContent).toBe('Other colour…');
+      await userEvent.click(all.at(-1)!);
+    };
+
+    it('is any colour, in one step to undo', async () => {
+      const p = exampleProduction();
+      const { object, studio } = show(p, first(p));
+      await open();
+      // Nothing changes until it's used.
+      expect('paint' in object(first(p))).toBe(false);
+      expect(box()!.value).toBe('');
+      await userEvent.type(box()!, '3A7bd5');
+      expect('paint' in object(first(p))).toBe(false);
+      await userEvent.keyboard('{Enter}');
+      expect(object(first(p)).paint).toBe('#3a7bd5');
+      expect(box()).toBeNull();
+      expect(colour()!.textContent).toContain('mixed blue (#3A7BD5)');
+      expect(document.activeElement).toBe(colour());
+      expect(studio().undoLabel).toBe(`Change ${first(p)}’s colour`);
+      act(() => studio().undo());
+      expect('paint' in object(first(p))).toBe(false);
+    });
+
+    it('starts with the colour there now, and keeps a name where it has one', async () => {
+      const p = exampleProduction();
+      const { object } = show(painted(p, 'lightBlue'), first(p));
+      await open();
+      expect(box()!.value).toBe('#95A6D8');
+      await userEvent.clear(box()!);
+      await userEvent.type(box()!, '#f00');
+      await userEvent.click(screen.getByRole('button', { name: 'Use this colour' }));
+      expect(object(first(p)).paint).toBe('red');
+    });
+
+    it('says why a wrong code won’t do, and changes nothing', async () => {
+      const p = exampleProduction();
+      const { object } = show(p, first(p));
+      await open();
+      await userEvent.type(box()!, '#12345G{Enter}');
+      expect(screen.getByRole('alert').textContent).toBe(WRONG);
+      expect(box()!.getAttribute('aria-invalid')).toBe('true');
+      const said = box()!.getAttribute('aria-describedby')!.split(' ');
+      expect(said.map((id) => document.getElementById(id)?.textContent)).toContain(WRONG);
+      expect('paint' in object(first(p))).toBe(false);
+      await userEvent.type(box()!, '{Backspace}6');
+      expect(screen.getByRole('alert').textContent).toBe('');
+      await userEvent.keyboard('{Enter}');
+      expect(object(first(p)).paint).toBe('#123456');
+    });
+
+    it.each(['Escape', 'Cancel'])('%s leaves the colour alone', async (how) => {
+      const p = exampleProduction();
+      const { object } = show(painted(p, '#336699'), first(p));
+      await open();
+      await userEvent.clear(box()!);
+      await userEvent.type(box()!, '#ffffff');
+      if (how === 'Escape') await userEvent.keyboard('{Escape}');
+      else await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(box()).toBeNull();
+      expect(object(first(p)).paint).toBe('#336699');
+      expect(document.activeElement).toBe(colour());
+    });
   });
 
   it('isn’t offered for a model that glows, unless it has a paint to take off', () => {
@@ -330,6 +401,17 @@ describe('a placed light (spec 21 section 5)', () => {
     await user.click(button());
     await user.click(screen.getByRole('option', { name: 'Its own colour' }));
     expect('light' in object('lamp')).toBe(false);
+  });
+
+  it('takes any colour by its code', async () => {
+    const { studio, object } = show(lit(['point']), 'lamp');
+    await userEvent.click(screen.getByRole('button', { name: /Colour/ }));
+    await userEvent.click(screen.getByRole('option', { name: 'Other colour…' }));
+    const box = screen.getByRole('textbox', { name: 'Colour code' });
+    await userEvent.clear(box);
+    await userEvent.type(box, '#3A7BD5{Enter}');
+    expect(object('lamp').light).toEqual({ colour: '#3a7bd5' });
+    expect(studio().undoLabel).toBe('Change lamp’s colour');
   });
 
   it('keeps its tilt when the Turn box turns it', async () => {

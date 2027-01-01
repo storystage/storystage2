@@ -549,6 +549,13 @@ describe('a billboard’s other settings', () => {
     expect(board().paint).toBeUndefined();
     act(() => studio().undo());
     expect(board().backPaint).toBeUndefined();
+    // Any colour by its code, and the box says which side it's for.
+    await user.click(screen.getByRole('button', { name: /Back colour/ }));
+    await user.click(await screen.findByRole('option', { name: 'Other colour…' }));
+    expect(screen.getByRole('form', { name: 'Back colour' })).toBeTruthy();
+    await user.type(screen.getByRole('textbox', { name: 'Colour code' }), '#3A7BD5{Enter}');
+    expect(board()).toMatchObject({ backPaint: '#3a7bd5' });
+    expect(board().paint).toBeUndefined();
     // A board isn't a model, and its sides say how big it is.
     expect(screen.queryByRole('button', { name: /Choose another model/ })).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Size' })).toBeNull();
