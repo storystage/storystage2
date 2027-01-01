@@ -50,12 +50,15 @@ interface EffectScene {
   roofs?: boolean;
 }
 
+/** `auto` is the studio's own choice. */
+type Renderer = 'auto' | 'webgpu' | 'webgl2';
+
 interface Harness {
   characterCost(
     count: number,
     seconds: number,
     url: string,
-    renderer: 'auto' | 'webgl2',
+    renderer: Renderer,
     quality: 'low' | 'standard',
     live: number,
     size: readonly [number, number],
@@ -77,14 +80,14 @@ interface Run {
   run: () => Promise<unknown> | unknown;
 }
 
-const people = (counts: readonly number[], renderer: 'auto' | 'webgl2'): Run[] =>
+const people = (counts: readonly number[], renderer: Renderer): Run[] =>
   counts.flatMap((count) =>
     (['low', 'standard'] as const).map((quality) => ({
       name: `${count} ${count === 1 ? 'person' : 'people'}, ${quality}`,
       run: () => harness().characterCost(count, MEASURED, PERSON, renderer, quality, LIVE, SIZE),
     })),
   );
-const characters = (renderer: 'auto' | 'webgl2'): Run[] => [
+const characters = (renderer: Renderer): Run[] => [
   ...people([1, 4, 8, 12, 16], renderer),
   {
     name: '8 knights, standard',
@@ -96,7 +99,7 @@ const characters = (renderer: 'auto' | 'webgl2'): Run[] => [
 const STAGES = 30;
 const AGAIN: Run[] = Array.from({ length: STAGES }, (_, i) => ({
   name: `new stage ${i + 1}, 1 person, standard`,
-  run: () => harness().characterCost(1, 0.2, PERSON, 'auto', 'standard', 0.5, SIZE),
+  run: () => harness().characterCost(1, 0.2, PERSON, 'webgpu', 'standard', 0.5, SIZE),
 }));
 
 /** Splashes with about 500 drops in the air, and with enough to fill what heavy snow leaves. */
@@ -200,7 +203,7 @@ const copy = $('copy') as HTMLButtonElement;
 const RUNS: [button: string, page: string, list: readonly Run[]][] = [
   ['run', 'characters (5.6, 5.8)', characters('auto')],
   ['effects', 'effects (spec 21, section 9)', EFFECTS],
-  ['sixteen', '16 people by themselves', people([16], 'auto')],
+  ['sixteen', '16 people by themselves', people([16], 'webgpu')],
   ['sixteenWebgl', '16 people by themselves on WebGL 2', people([16], 'webgl2')],
   ['again', 'a new stage again and again', AGAIN],
   ['webgl', 'characters on WebGL 2', characters('webgl2')],
