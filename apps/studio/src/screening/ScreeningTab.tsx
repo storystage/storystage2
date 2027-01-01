@@ -790,10 +790,20 @@ export function ScreeningTab(props: ScreeningTabProps) {
           picker as Required<Pick<typeof picker, 'startFilm'>>,
           production.manifest.title,
           { seconds, resolution: chosen.resolution },
-        ).catch((e: unknown) => {
-          holding.release();
-          throw e;
-        });
+        ).then(
+          // Given up before the export began, as when the studio closes: nothing else lets it go.
+          (place) => ({
+            ...place,
+            discard: () => {
+              holding.release();
+              return place.discard();
+            },
+          }),
+          (e: unknown) => {
+            holding.release();
+            throw e;
+          },
+        );
       },
       (place) => exportInto(chosen, held ?? holdFilm(), place),
     );
