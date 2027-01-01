@@ -1133,6 +1133,10 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       model,
       class: field.storyClass,
       transform: standing(name, scale, model),
+      // Its blocks go by the joints Alice's person had, and ours point another way (spec 25).
+      ...(field.storyClass === 'Biped' && !objects.get(name)!.own
+        ? { jointAxes: 'alice' as const }
+        : {}),
       ...(s?.opacity !== null && s?.opacity !== undefined && s.opacity !== 1
         ? { opacity: s.opacity }
         : {}),
