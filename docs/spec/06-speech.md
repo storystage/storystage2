@@ -270,6 +270,10 @@ The browser's own speech synthesis can't be recorded into a film, and its voices
 - **Speed:** *to measure*. Each line's sound is made **as the code changes**, in the background, and kept with the production's cache (not in the saved file). So Rehearse plays lines without waiting, and export uses the same sound. A line not ready yet shows its caption and stays silent rather than holding up Rehearse.
 - **Export** mixes each line's sound into the soundtrack at its start time (spec 08), so films keep their voices.
 - **Which engine:** the spike measures Kokoro-82M and Piper's British multi-speaker voice, each with a GPL-free phonemiser. It checks licence, size, memory, speed, and intelligibility (whisper's word error rate on the spoken lines). Then the owner chooses.
+- **Lines recorded ahead** (the owner and S1, 1 Jan 2027): the starters' own speak lines are kept in the app as small MP3s, so a browser says them at once, with nothing to download. `LineCache` asks for a line's recording before it asks the engine, and a film whose lines are all recorded never loads the engine.
+  - A recording is found by the line's words and its voice (`recordingKey`, as Learn's are), in `apps/studio/src/speech/recorded/<key>.mp3`. It's the voice already changed for its preset, and it's fitted to its block's time after it's decoded. So a line whose length changes keeps its recording, and one whose words or voice change is made by the engine like any other.
+  - The offer to download the voices shows only while some line has no sound, and says how many where the rest are recorded. A recording that can't be fetched or decoded is logged, and its line is made as any other is.
+  - Each starter keeps its characters' voices (`manifest.voices`), so one set of recordings fits whatever accent the device is set to.
 
 ### 4.7 How it runs
 
