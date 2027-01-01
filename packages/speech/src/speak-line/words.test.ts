@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { hyphens, nounUse, USE_NOUN } from './words.ts';
+import { hyphens, nounUse, RE_AGAIN, USE_NOUN } from './words.ts';
 
-const has = (word: string) => ['uh-oh', 'liftoff', 'trex'].includes(word.toLowerCase());
+const has = (word: string) => ['uh-oh', 'liftoff', 'trex', 'resign'].includes(word.toLowerCase());
 
 describe('hyphens', () => {
   it.each([
@@ -10,6 +10,7 @@ describe('hyphens', () => {
     ['Uh-oh!', 'Uh-oh!'], // and this one whole, with its hyphen
     ['a well-known owl-friend', 'a well known owl friend'], // neither is there: their parts
     ['a T-rex', 'a T rex'], // a letter is said as a letter: never "treks"
+    ['Re-sign it, or resign.', `${RE_AGAIN} sign it, or resign.`], // two different words
     ['W-w-what was that?', 'W-w-what was that?'], // a stammer isn't "double-u, double-u"
     ['5 - 3, well - no', '5 - 3, well - no'],
   ])('reads “%s” as “%s”', (said, read) => expect(hyphens(said, has)).toBe(read));

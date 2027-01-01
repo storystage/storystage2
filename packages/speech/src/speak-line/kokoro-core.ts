@@ -9,7 +9,7 @@
 import { Language } from './vendor/headtts/language-en-us.mjs';
 import { owners, possessive, straightApostrophes } from './apostrophes.ts';
 import { rpDictionary, toBritish } from './british.ts';
-import { hyphens, nounUse, USE_NOUN } from './words.ts';
+import { hyphens, nounUse, RE_AGAIN, USE_NOUN } from './words.ts';
 import type { Accent } from './presets.ts';
 
 export const KOKORO_SAMPLE_RATE = 24_000;
@@ -80,7 +80,13 @@ export const BRITISH_WORDS: readonly string[] = [
  * For both accents. "Use" is the verb, as most lines have it: the dictionary's first is the noun,
  * which goes by a word of its own (`words.ts`).
  */
-const WORDS = ['USE\tjˈuz', 'USES\tjˈuzɪz', `${USE_NOUN}\tjˈus`, 'SPLASHDOWN\tsplˈæʃdˌWn'];
+const WORDS = [
+  'USE\tjˈuz',
+  'USES\tjˈuzɪz',
+  `${USE_NOUN}\tjˈus`,
+  `${RE_AGAIN}\tɹˌi`,
+  'SPLASHDOWN\tsplˈæʃdˌWn',
+];
 
 /** A word of the hand list, and its possessive: the dictionary's "father's" is American. */
 function withPossessive(line: string): string[] {

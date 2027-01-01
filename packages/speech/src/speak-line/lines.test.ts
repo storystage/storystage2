@@ -9,7 +9,9 @@ import {
   type Line,
   type SpeechEngine,
 } from './lines.ts';
+import { VOICE_LEVELS } from './loudness.ts';
 import { voiceFor } from './presets.ts';
+import { changeVoice } from './voice-change.ts';
 
 const RATE = 24_000;
 
@@ -230,5 +232,25 @@ describe('LinePlayer', () => {
     const player = new LinePlayer(new LineCache(fakeEngine().engine), out);
     expect(player.start(line('Not made yet.'))).toBe(false);
     expect(log).toEqual(['stop']);
+  });
+});
+
+describe('a voice with its own loudness', () => {
+  it('is as loud from a recording as when the same line is made live', async () => {
+    const george = voiceFor('big-animal', 'british', 0);
+    expect(VOICE_LEVELS[george.base]).not.toBe(0);
+    const said = line('I am very hungry', george);
+    const live = new LineCache(fakeEngine().engine);
+    await live.prepare([said]);
+
+    // As the recordings are made: the engine's sound, changed. It's then played as it is.
+    const plain = await fakeEngine().engine.speak(said.text, george);
+    const file = changeVoice(plain, RATE, george);
+    const { engine, asked } = fakeEngine();
+    const recorded = new LineCache(engine, () => Promise.resolve(file));
+    await recorded.prepare([said]);
+
+    expect(asked).toEqual([]);
+    expect(recorded.get(said)).toEqual(live.get(said));
   });
 });
