@@ -1179,7 +1179,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
   if (hasRoom && room.ownPaint)
     ofRoom(
       'the room’s own colours or patterns',
-      'StoryStage’s Room has a wooden floor, yellow walls and a white ceiling, so it has those instead.',
+      'StoryStage’s Room has a wooden floor, pale yellow walls and a plain ceiling, so it has those instead.',
     );
   if (hasRoom && room.opacity < 1)
     ofRoom('the room’s opacity', 'StoryStage’s Room is always solid, so this one is too.');
