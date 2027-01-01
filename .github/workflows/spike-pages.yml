@@ -81,7 +81,7 @@ jobs:
           site="$GITHUB_WORKSPACE/_site/stage"
           (cd packages/stage && pnpm exec vite build --config e2e/harness/vite.config.ts --base ./ --outDir "$site" --emptyOutDir)
           commit=$(node -p "require('./backstage.lock.json').commit")
-          for model in makehuman/Biped/p01.glb kaykit/Biped/knight.glb solar-system/Prop/sun.glb polypizza/Prop/dragonflame.glb; do
+          for model in makehuman/Biped/{p01,p02,p05,p09,p14}.glb kaykit/Biped/knight.glb polyhaven/Prop/{boulder,fallen-log,flat-stone,garden-gnome,fern}.glb solar-system/Prop/sun.glb polypizza/Prop/dragonflame.glb; do
             curl -fsSL --retry 5 --retry-all-errors --create-dirs -o "$site/backstage/$model" "https://raw.githubusercontent.com/storystage/backstage-assets/$commit/models/$model"
           done
       - name: Film quality on this device (the study of 26 Dec), with its models at the pinned commit
