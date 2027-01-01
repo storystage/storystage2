@@ -52,7 +52,7 @@ async function drawn(url: string, turns: Turns, commands: readonly object[] = []
     ],
   });
   stage.schedule(commands.map((c, i) => ({ ...cmd(1, 1, c as never), seq: i + 1 })));
-  stage.seek(micros(at * 1e6));
+  stage.seek(micros(at));
   const { views } = stage as unknown as {
     views: Map<
       string,

@@ -3,6 +3,8 @@
  * as Alice's does, so it takes a curve (the owner's choice, 31 Dec 2026). Where it is goes only by
  * the time asked for, so it's the same place played, jumped to or exported: Alice adds up the
  * frames she draws, and here it's steps of a fixed length, from a time that's fixed too.
+ *
+ * A joint's move follows its joint's turns in the same way (spec 25, section 2.4).
  */
 import {
   ease,
@@ -76,16 +78,23 @@ export class CurvedMove {
   private readonly legs: Leg[] = [];
   /** `delta`, less what had turned as the move began. */
   private ahead: Vec3 = v(0, 0, 0);
+  private readonly joint: Quat | undefined;
 
-  /** `delta` is where it would go to if nothing turned it. */
+  /**
+   * `delta` is where it would go to if nothing turned it. For a joint, it's along the joint's own
+   * axes, and `joint` is how it was turned before any of the turnings: each of those is in the axes
+   * that the ones before it left the joint with.
+   */
   constructor(
     { start, duration, style }: Pick<StageCommand, 'start' | 'duration' | 'style'>,
     delta: Vec3,
+    joint?: Quat,
   ) {
     this.start = start;
     this.duration = duration;
     this.style = style;
     this.delta = delta;
+    this.joint = joint;
   }
 
   /** How many turnings it knows of. */
@@ -124,24 +133,25 @@ export class CurvedMove {
     const from = last?.to ?? this.start;
     let begun = last?.begun ?? 0;
     let boarded = last?.boarded ?? IDENTITY_Q;
-    let isUntouched = !last;
+    let isUntouched = !last && !this.joint;
     const links: (Quat | Turning)[] = [];
     // What has stopped turning is worked out once.
     const link = (k: Quat | Turning) => {
       const done = !isTurning(k) ? k : k.end <= from ? k.by(k.end) : null;
       const before = links.at(-1);
       if (!done) links.push(k);
-      else if (before && !isTurning(before)) links[links.length - 1] = mul(done, before);
+      else if (before && !isTurning(before))
+        links[links.length - 1] = this.joint ? mul(before, done) : mul(done, before);
       else links.push(done);
     };
-    for (const k of last?.links ?? []) link(k);
+    for (const k of last?.links ?? (this.joint ? [this.joint] : [])) link(k);
     for (; begun < this.turnings.length && this.turnings[begun]!.start <= from; begun++) {
       const k = this.turnings[begun]!;
       link(k);
       if (k.isLater && k.boards) boarded = mul(k.by(k.end), boarded);
       if (k.isLater || k.end > this.start) isUntouched = false;
     }
-    if (!last) {
+    if (!last && !this.joint) {
       const before = this.turnings.slice(0, begun).filter((k) => !k.isLater);
       const turned = before.reduce((sum, k) => mul(k.by(Math.min(from, k.end)), sum), IDENTITY_Q);
       this.ahead = rotate(conjugate(turned), this.delta);
@@ -196,6 +206,12 @@ export class CurvedMove {
    */
   private way(leg: Leg, t: number): Vec3 {
     if (leg.isUntouched) return this.delta;
+    // A joint's last turn is in the axes of those before it, so it's the first that its way takes.
+    if (this.joint)
+      return leg.links.reduceRight<Vec3>(
+        (way, link) => rotate(isTurning(link) ? link.by(t) : link, way),
+        this.delta,
+      );
     let way = this.ahead;
     for (const link of leg.links) way = rotate(isTurning(link) ? link.by(t) : link, way);
     return rotate(conjugate(leg.boarded), way);
