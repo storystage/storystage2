@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { openProduction } from '@storystage/production';
 import { describe, expect, it } from 'vitest';
@@ -34,6 +34,17 @@ describe('the starters’ recorded lines', () => {
       expect(filmLines(film, 'american')).toEqual(lines);
     },
   );
+
+  // The player speeds a line up to fit its block: past this it sounds hurried, and past 1.25 it's cut.
+  // Give such a line more time (`voiced`, tools/starters).
+  it.each(films)('$name hurries none of them by more than 15%', ({ lines }) => {
+    const hurried = lines.filter((l) => {
+      const file = lineUrl(l, recorded);
+      // The recordings are 48 kb/s throughout, so a file's size gives its length.
+      return file !== null && statSync(join(RECORDED, file)).size / 6000 > l.seconds * 1.15;
+    });
+    expect(hurried.map((l) => l.text)).toEqual([]);
+  });
 
   it('has none that no starter says', () => {
     const needed = films.flatMap((f) => f.lines.map((l) => recordingKey(l.text, l.voice)));

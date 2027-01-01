@@ -171,7 +171,7 @@ export const grannysVisitor: StarterSpec = {
         call('wolf', 'walkTo', ['granny'], {}, 'f2-1'),
         call('granny', 'turnToFace', ['wolf'], {}, 'f2-1'),
         call('camera', 'frameShot', ['twoShot', 'wolf, granny'], {}, 'f2-1'),
-        voiced('wolf', "Hello, Granny! It's me, Red Riding Hood!", 'f2-1'),
+        voiced('wolf', "Hello, Granny! It's me, Red Riding Hood!", 'f2-1', 4),
         call('granny', 'delay', [1], {}, 'f2-1'),
         voiced('granny', 'Hmm. What big ears you have, for a little girl.', 'f2-1'),
         call('camera', 'frameShot', ['wide', 'granny, wolf'], {}, 'f2-2'),
