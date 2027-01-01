@@ -19,6 +19,7 @@ Not released yet. One version for everything the next release of StoryStage adds
 - **`getChoiceFromUser(message, choices)`,** "ask to choose: Which door? from the left door, the right door": asks the viewer to choose, and gives the words of the one chosen. It's StoryStage's own: Alice has none like it. It takes 2 to 6 choices. As with the other four questions, it works only in an interactive film.
 - **`Track`, and `goAlong(track)`,** "go along track1": anything that can move and turn, the camera too, goes along a line drawn in the scene. A `Track` extends no class: nothing runs on it, and only `goAlong` takes one. It has a `speed` or a `duration`, never both (`notWith`, new on a detail), and `laps`, `trackDirection` and `faceAlong`. `leftOut`, new on a block, says what a detail left out means where it isn't the detail's own default.
 - `setFromAboveLightColor` and `setFromBelowLightColor` take a `duration` in a film imported from Alice, where a scene is set up in no time. They still take a second, and no editor offers them one: `importedDetails`, new on a block, lists it.
+- A `Color` may be written in a program as `text`, `#rrggbb`, as a `Paint` already could: a film imported from Alice keeps the colours that were mixed there. No editor offers one.
 - `getRandomWholeNumber` still works, but neither the editors nor the Prompter offers it any more. The program format has random values of its own, on no object, so any object's method can use one.
 
 ## 0.19.0

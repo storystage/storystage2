@@ -21,12 +21,13 @@ import type {
   Statement,
   TypeRef,
 } from '@storystage/ast';
-import { DETAILS, holdsNoBlocks } from '@storystage/story-api';
+import { DETAILS, holdsNoBlocks, isMixedColour } from '@storystage/story-api';
 import {
   isSceneScript,
   listenerPhrase,
   methodTitle,
   parameterWords,
+  isMixedColourAt,
   referenceTypeAt,
   word,
 } from '@storystage/story-api/editing';
@@ -353,6 +354,9 @@ export function toBlocks(program: Program, owner: MethodDecl | ListenerDecl): Wo
         // A sound a block plays is chosen by its label (7.17); other words are typed.
         if (referenceTypeAt(program, e.id) === 'Audio')
           return { ...base(e, SOUND, { sound: e.value }), fields: { VALUE: e.value } };
+        // An Alice film's mixed colour is a colour block that holds its numbers, with ▾ for the named.
+        if (isMixedColourAt(program, e))
+          return { ...base(e, enumType('Color')), fields: { VALUE: e.value } };
         return { ...base(e, nodeType(e.kind)), fields: { TEXT: e.value } };
       case 'enum':
         // A joint is chosen from the joints of the object it's on, so it carries what it was.
@@ -597,12 +601,10 @@ export function expressionOf(b: BlockState): Expression {
     };
   }
   if (b.type.startsWith('ss_enum_')) {
-    return {
-      ...own(b),
-      kind: 'enum',
-      type: b.type.slice('ss_enum_'.length),
-      value: String(field(b, 'VALUE')),
-    };
+    const value = String(field(b, 'VALUE'));
+    const type = b.type.slice('ss_enum_'.length);
+    if (type === 'Color' && isMixedColour(value)) return { ...own(b), kind: 'text', value };
+    return { ...own(b), kind: 'enum', type, value };
   }
   const op = () => field(b, 'OP') as never;
   switch (b.type) {

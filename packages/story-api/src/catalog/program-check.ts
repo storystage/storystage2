@@ -135,7 +135,7 @@ function findProblems(
 
   /**
    * A value's type where a `wanted` goes: words, except that `#rrggbb` is a colour where one is
-   * wanted. An Alice film's mixed colours have no name (spec 02, section 4).
+   * wanted. An Alice film's mixed colours have no name (spec 02, section 3a).
    */
   const typeHere = (e: Expression, self: TypeRef, wanted: string | undefined) =>
     wanted === 'Color' && e.kind === 'text' && isMixedColour(e.value) ? COLOUR : typeOf(e, self);

@@ -320,6 +320,7 @@
   "words.aiMade": "Made with AI",
   "words.aiChanged": "Made with AI, then changed",
   "words.empty": "???",
+  "words.mixedColour": "mixed {colour}",
   "words.fromScript": "from the script",
   "words.scene": "the scene",
   "words.this": "this",

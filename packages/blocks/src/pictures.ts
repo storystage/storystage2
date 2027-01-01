@@ -8,8 +8,9 @@
  */
 import * as Blockly from 'blockly/core';
 import { indexProgram, type NodeId, type Program } from '@storystage/ast';
-import { ENUMS } from '@storystage/story-api';
+import { ENUMS, isMixedColour } from '@storystage/story-api';
 import {
+  mixedColourWords,
   splitWords,
   wantedAt,
   word,
@@ -40,7 +41,7 @@ export class ChoiceField extends Blockly.FieldDropdown {
     const held = this.getValue();
     return typeof held !== 'string' || all.some((o) => Array.isArray(o) && o[1] === held)
       ? all
-      : [...all, [splitWords(held), held]];
+      : [...all, [isMixedColour(held) ? mixedColourWords(held) : splitWords(held), held]];
   }
 
   protected override doClassValidation_(value?: string): string | null {

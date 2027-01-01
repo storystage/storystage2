@@ -405,6 +405,7 @@ Workplan 7.11, written by S6 on 17 Nov 2026 before its code. The switch sits in 
 8. **A part an editor can't show** (issue #1385; words by D, 25 Dec 2026). Blockly refuses a value that doesn't fit its place, as some films imported from Alice before #1386 hold. Only the code area says so, in the editor's place; the stage, the storyboard, saving and Undo go on, and the film isn't changed or refused. The editor lets go of its workspace first, so half a method is never read back as an edit.
    - **Blocks can't show it:** the message offers **See it in Tiles**, which switches and puts focus in Tiles. It promises only that they can see it there.
    - **A choice StoryStage hasn't got** (a move "sideways") is no bar: Blocks shows it as it's written, keeps it, and lists it with the others until the learner chooses another.
+   - **A mixed colour** from Alice (`#rrggbb`, spec 02 section 3a) is a colour block in the same way: it reads "mixed blue", and is listed until the learner chooses a named one.
    - **The class has Blocks only:** it points to Show as text instead, unless that's on already.
    - **Tiles, or the text, can't show it either:** the same calm message, with no button. The storyboard, stage and sounds go on.
    - **The rest can still be changed,** and the message says so where the scene has other code to go to. An edit is refused only for a problem it adds (spec 01, section 4.5), so one bad block doesn't lock the film's code.

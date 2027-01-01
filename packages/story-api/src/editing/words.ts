@@ -13,9 +13,12 @@ import type {
   TypeRef,
 } from '@storystage/ast';
 import { findEntry } from '../catalog/catalog.ts';
+import { DETAILS } from '../catalog/details.ts';
 import { holdsNoBlocks } from '../catalog/interactive.ts';
 import type { ProgramTypes } from '../catalog/program-types.ts';
+import { isMixedColour } from '../procedures/colours.ts';
 import { indexOf, perProgram, typesOf } from './cache.ts';
+import { colourNamed } from './colour-name.ts';
 import { isSceneScriptIn } from './scene-script.ts';
 import strings from '../strings/en-GB.json' with { type: 'json' };
 
@@ -108,6 +111,29 @@ const referenceIn = (wanted: TypeRef): ReferenceType | null =>
  * an input's, a variable's starting value, an item in a list of them. `null` if it isn't in such a place.
  */
 export function referenceTypeAt(program: Program, id: NodeId): ReferenceType | null {
+  const wanted = typeWantedAt(program, id);
+  return wanted ? referenceIn(wanted) : null;
+}
+
+const isColourPlace = (wanted: TypeRef | null): boolean =>
+  wanted?.kind === 'story' && (wanted.name === 'Color' || wanted.name === 'Paint');
+
+/**
+ * Whether `e` is a colour with no name, `#rrggbb`, in a place for a colour: an Alice film can have
+ * one (spec 02, section 3a). Anywhere else the same letters are words.
+ */
+export const isMixedColourAt = (program: Program, e: Expression): boolean =>
+  e.kind === 'text' && isMixedColour(e.value) && isColourPlace(typeWantedAt(program, e.id));
+
+/** A colour with no name in words, by the nearest that has one: "mixed blue". */
+export const mixedColourWords = (rrggbb: string): string => {
+  const bytes = [1, 3, 5].map((at) => parseInt(rrggbb.slice(at, at + 2), 16));
+  const near = colourNamed(bytes as [number, number, number]);
+  return word('words.mixedColour').replace('{colour}', word(`value.Color.${near}`));
+};
+
+/** The type a value is wanted as, from the place it's in, or `null` where that isn't known. */
+function typeWantedAt(program: Program, id: NodeId): TypeRef | null {
   const index = indexOf(program);
   const at = index.get(id);
   const holder = at?.parent ? index.get(at.parent)?.node : undefined;
@@ -117,7 +143,14 @@ export function referenceTypeAt(program: Program, id: NodeId): ReferenceType | n
   switch (holder.kind) {
     case 'call':
     case 'functionCall': {
-      if (at.slot !== 'args' || typeof at.key !== 'string') break;
+      if (typeof at.key !== 'string') break;
+      if (at.slot === 'details') {
+        const type = DETAILS[at.key]?.type;
+        // A script line's id is made from the script, and is never shown by a name here.
+        wanted = type === 'Color' ? { kind: 'story', name: type } : null;
+        break;
+      }
+      if (at.slot !== 'args') break;
       if (holder.callee.kind === 'user') {
         const method = types.methods.get(holder.callee.method)?.method;
         wanted = method?.params.find((p) => p.id === at.key)?.type ?? null;
@@ -148,12 +181,25 @@ export function referenceTypeAt(program: Program, id: NodeId): ReferenceType | n
     case 'parameter':
       wanted = at.slot === 'default' ? holder.type : null;
       break;
+    case 'assign': {
+      // What a variable is being set to, of the variable's own type.
+      const to = holder.target;
+      const made =
+        to.kind === 'variableRef'
+          ? types.variables.get(to.variable)
+          : to.kind === 'fieldRef' || to.kind === 'filmRef'
+            ? types.fields.get(to.field)?.type
+            : null;
+      const mine = at.slot === 'value' && made?.kind === 'story' && made.name === 'Color';
+      wanted = mine ? made : null;
+      break;
+    }
     case 'arrayOf':
       // One of a list's items, of the list's own item type: a list of sounds (S4's review).
       wanted = at.slot === 'items' ? holder.of : null;
       break;
   }
-  return wanted ? referenceIn(wanted) : null;
+  return wanted;
 }
 
 const numberWords = (value: number): string => String(Number(value.toFixed(6)));
@@ -224,6 +270,8 @@ function describe(program: Program, options: WordsOptions): Describer {
       case 'boolean':
         return word(e.value ? 'words.true' : 'words.false');
       case 'text': {
+        if (wanted ? isMixedColour(e.value) && isColourPlace(wanted) : isMixedColourAt(program, e))
+          return mixedColourWords(e.value);
         // A sound or a scene is written as its id, and shown by its name (7.17). Its place
         // says which: the holder's, as a block may not be in the program yet, else the program's.
         if (!options.referenceWord) return e.value;
