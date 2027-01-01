@@ -5,7 +5,15 @@ import { FakeAudioContext } from '@storystage/sound/fake-audio';
 import type { AudioOut } from '@storystage/speech';
 import { describe, expect, it, vi } from 'vitest';
 import { hasSpeakLines, speakLines } from './speakLines.ts';
-import { Voices, productionVoices, voiceOf, withAccent, withPreset } from './voices.ts';
+import {
+  Voices,
+  filmLines,
+  productionVoices,
+  voiceOf,
+  withAccent,
+  withPreset,
+  type VoicesOptions,
+} from './voices.ts';
 
 // Speak lines' voices in the studio (spec 06 sections 4.3, 4.5, 4.6) on a fake engine.
 
@@ -280,13 +288,18 @@ function files(bytes: number, fail = false) {
 describe('the browser version’s voices (spec 06 section 4.6)', () => {
   it('asks before downloading, makes nothing until agreed, then downloads with progress', async () => {
     const f = fakes();
-    const make = vi.fn(() => f.engine);
     const kokoro = files(121_000_000);
-    const voices = new Voices({ engine: make, out: () => f.out, settle: 0, files: kokoro });
+    const voices = new Voices({
+      engine: () => f.engine,
+      out: () => f.out,
+      settle: 0,
+      files: kokoro,
+    });
     voices.update(withLines(one));
     await settle();
     expect(voices.state).toMatchObject({ status: 'ask', download: { total: 121_000_000 } });
-    expect(make).not.toHaveBeenCalled();
+    expect(voices.state.some).toBe(false);
+    expect(f.said).toEqual([]);
     voices.start(one.id);
     expect(f.played).toHaveLength(0);
     const seen: string[] = [];
@@ -360,6 +373,104 @@ describe('the browser version’s voices (spec 06 section 4.6)', () => {
     await settle();
     await voices.download();
     expect(voices.state).toMatchObject({ status: 'ask', problem: expect.stringMatching(/\w/) });
+  });
+});
+
+describe('lines recorded ahead, in the browser version without the voices', () => {
+  const LEVEL = 0.25;
+  const line = (text: string, seconds = 2) => ({ scene: s1.id, object: 'penguin', text, seconds });
+  function start(words: readonly string[], options: Partial<VoicesOptions> = {}) {
+    const f = fakes();
+    const kokoro = files(121_000_000);
+    const voices = new Voices({
+      engine: () => f.engine,
+      out: () => f.out,
+      settle: 0,
+      files: kokoro,
+      recorded: async (l, rate) =>
+        words.includes(l.text) ? new Float32Array(rate).fill(LEVEL) : null,
+      ...options,
+    });
+    return { f, kokoro, voices };
+  }
+  const ONE = 'Oh no, the ice is moving!';
+  const TWO = 'Hold on, fox!';
+
+  it('sound at once, with nothing to download', async () => {
+    const { f, kokoro, voices } = start([ONE, TWO]);
+    const said: string[] = [];
+    voices.subscribe(() => said.push(voices.state.status));
+    voices.update(withLines(one, two));
+    await settle();
+    expect(voices.state).toEqual({ status: 'ready', silent: 0 });
+    expect(said).not.toContain('ask');
+    expect(kokoro.toDownload).not.toHaveBeenCalled();
+    expect(voices.voiced(one.id)).toBe(true);
+    voices.start(two.id);
+    expect(f.played).toHaveLength(1);
+    expect(f.played[0]![0]).toBe(LEVEL);
+    // The export has the same ones.
+    const film = voices.forFilm();
+    await film.prepare([line(ONE)]);
+    expect(film.sound(line(ONE))![0]).toBe(LEVEL);
+    expect(f.said).toEqual([]);
+  });
+
+  it('sound beside one that isn’t recorded, which alone needs the download', async () => {
+    const { f, voices } = start([ONE]);
+    voices.update(withLines(one, two));
+    await settle();
+    expect(voices.state).toMatchObject({ status: 'ask', silent: 1, some: true });
+    expect([voices.voiced(one.id), voices.voiced(two.id)]).toEqual([true, false]);
+    voices.start(one.id);
+    // The silent line still cuts the one before it.
+    voices.start(two.id);
+    expect(f.played).toHaveLength(1);
+    expect(f.out.stop).toHaveBeenCalledTimes(2);
+    await voices.download();
+    await settle();
+    expect(voices.state).toMatchObject({ status: 'ready', silent: 0 });
+    expect(f.said).toEqual([TWO]);
+    expect(voices.voiced(two.id)).toBe(true);
+  });
+
+  it('take the offer away again once the changed words are put back', async () => {
+    const { voices } = start([ONE]);
+    voices.update(withLines(two));
+    await settle();
+    expect(voices.state).toMatchObject({ status: 'ask', silent: 1, some: false });
+    voices.update(withLines(one));
+    await settle();
+    expect(voices.state).toEqual({ status: 'ready', silent: 0 });
+  });
+
+  it('don’t bring an offer back for a film that changed while the files were looked for', async () => {
+    let found = (_: number) => {};
+    const { voices } = start([ONE], {
+      files: { ...files(1), toDownload: () => new Promise((r) => (found = r)) },
+    });
+    voices.update(withLines(two));
+    await settle();
+    voices.update(withLines(one));
+    await settle();
+    found(121_000_000);
+    await settle();
+    expect(voices.state).toEqual({ status: 'ready', silent: 0 });
+  });
+
+  it('leave a character’s sample in Settings to the voices, which it offers', async () => {
+    const { voices } = start([ONE]);
+    voices.update(withLines(one));
+    await settle();
+    expect(await voices.sample('penguin', 'Hello, I’m penguin.')).toBe(false);
+    expect(voices.state).toMatchObject({ status: 'ask', silent: 0 });
+  });
+
+  it('are found in the voice the film gives each character', () => {
+    expect(filmLines(withLines(one, two))).toEqual([
+      { text: ONE, voice: productionVoices(example).get('penguin'), seconds: 2 },
+      { text: TWO, voice: productionVoices(example).get('penguin'), seconds: expect.any(Number) },
+    ]);
   });
 });
 
