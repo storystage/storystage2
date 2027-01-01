@@ -17,6 +17,7 @@
  */
 import { backstageId } from '@storystage/story-api';
 import {
+  allAlong,
   call,
   count,
   greater,
@@ -58,6 +59,11 @@ export const splashdown: StarterSpec = {
     {
       name: 'moon',
       heading: 'The Moon',
+      // The astronaut's own breathing, from climbing in until the sea. There's no air on the Moon or
+      // in space to carry a rocket's roar, so this is what the astronaut hears.
+      background: [
+        { ...allAlong('freesound/Effect/breathing-in-a-spacesuit', 15.812, 0.5), start: 12.3 },
+      ],
       arcPart: 'beginning',
       variables: [{ name: 'seconds', type: 'Number', value: 5 }],
       objects: [
@@ -245,6 +251,7 @@ export const splashdown: StarterSpec = {
     {
       name: 'sea',
       heading: 'The sea',
+      backgroundStop: { at: 1, fadeOut: 1 },
       arcPart: 'end',
       backdrop: { template: 'seaSurface', ground: 'ocean', fog: 0.16 },
       objects: [
