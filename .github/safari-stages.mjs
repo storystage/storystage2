@@ -60,18 +60,21 @@ else console.log('No WebGL 2 here, so button 2 is left out too.');
 
 for (const id of runs) {
   await inSafari(async ({ at, js }) => {
+    await sleep(75000); // as long as the page was open when two Macs went to half speed
     await js(`document.getElementById('${id}').click()`);
     const from = Date.now();
     let last = '';
-    let pictured = false;
+    let pictured = 0;
     for (;;) {
-      await sleep(3000);
+      await sleep(1100);
       const status = await js(`return document.getElementById('status').textContent`);
       if (status !== last) console.log(`${id} ${Math.round((Date.now() - from) / 1000)} s: ${status}`);
       last = status;
-      if (!pictured && /^[4-9] of/.test(status)) {
-        pictured = true;
-        await shot(at, `${id}-running`).catch((e) => console.log(String(e)));
+      const canvas = await js(`const c = document.querySelector('canvas'); if (!c) return null; c.scrollIntoView(); const r = c.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join()`);
+      if (canvas && pictured < 8) {
+        pictured++;
+        console.log(`picture ${pictured}, canvas at ${canvas}`);
+        await shot(at, `${id}-${pictured}`).catch((e) => console.log(String(e)));
       }
       if (!/^\d+ of/.test(status) || Date.now() - from > 20 * 60000) break;
     }
