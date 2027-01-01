@@ -109,6 +109,7 @@ import {
 } from '../orbit.ts';
 import { farApart, footReach, hullOf, within, type Box } from '../hull.ts';
 import { inOrder } from '../missing.ts';
+import type { AliceTurn } from '../alice-joints.ts';
 import { add, length, mul, rotate, scale, sub, v } from '../math.ts';
 import { checkPictureSize } from '../picture.ts';
 import { isCore, overlap, type Overlap, type Rod } from '../rods.ts';
@@ -1635,6 +1636,14 @@ export class BabylonStage implements EditableStage {
   /** For the Alice import too: null for anyone not marked `jointAxes`, or already as Alice's are. */
   turnsToAlices(object: ObjectId): ReadonlyMap<JointName, Quat> | null {
     return this.timeline.turnsToAlices(object);
+  }
+
+  /** For the Alice import too: somebody's pose, as Alice saved it. Null as `turnsToAlices` is. */
+  posedAsAlice(
+    object: ObjectId,
+    saved: ReadonlyMap<JointName, AliceTurn>,
+  ): ReadonlyMap<JointName, Quat> | null {
+    return this.timeline.posedAsAlice(object, saved, this.turnsToRest(object));
   }
 
   /** The wheel, while looking around: nearer or further. True if the stage used it. */
