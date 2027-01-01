@@ -85,7 +85,8 @@ export function turnOfJoint(
 
 /**
  * The production with one joint of one object posed, or back at rest (`null`, or a turn that is
- * rest): a joint at rest is left out, and an object with none posed has no `joints`.
+ * rest): a joint at rest is left out, and an object with none posed has no `joints`. Only `null`
+ * also puts a joint back where its model has it (`jointPlaces`; spec 25): turning it doesn't.
  */
 export function withJoint(
   p: Production,
@@ -110,7 +111,12 @@ export function withJoint(
                 if (turn && !sameTurn(turn, REST)) kept[joint] = turn;
                 const posed = { ...o, joints: kept };
                 if (Object.keys(kept).length === 0) delete (posed as { joints?: unknown }).joints;
-                return posed;
+                if (turn || !o.jointPlaces?.[joint]) return posed;
+                const { jointPlaces, ...rest } = posed;
+                const places = Object.entries(jointPlaces ?? {}).filter(([j]) => j !== joint);
+                return places.length === 0
+                  ? rest
+                  : { ...rest, jointPlaces: Object.fromEntries(places) };
               }),
             },
           },
