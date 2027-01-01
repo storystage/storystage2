@@ -158,7 +158,7 @@ function cutWords(words: string): string {
 }
 
 /**
- * Which sides of a billboard have a picture, or that a shape from an Alice world has one, and nothing
+ * Which sides of a billboard have a picture, or that a simple shape has one, and nothing
  * else about it: not even its id, which is made from its bytes (the owner, 30 Dec 2026). Anything
  * more needs asking D first.
  */

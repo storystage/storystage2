@@ -144,6 +144,7 @@ describe('<production_data> (section 2.6)', () => {
         model: { standIn: 'Globe', shape: 'ball' },
         frontPicture: 'picture-1',
         pictureLayout: 'net',
+        pictureLight: 'scene',
       },
     ];
     const film = {
@@ -167,6 +168,7 @@ describe('<production_data> (section 2.6)', () => {
     expect(sent[6]).toMatchObject({ picture: true });
     expect(sent[6]).not.toHaveProperty('pictures');
     expect(sent[6]).not.toHaveProperty('pictureLayout');
+    expect(sent[6]).not.toHaveProperty('pictureLight');
     expect(safeJson(data)).not.toContain('picture-1');
     expect(safeJson(data)).not.toContain('</production_data>');
   });
@@ -283,7 +285,7 @@ describe('the rule: nothing new in a film is sent until it’s named (section 2.
           ...first!,
           setup: {
             ...first!.setup,
-            backdrop: { ...first!.setup.backdrop, fog: 0.5 },
+            backdrop: { ...first!.setup.backdrop, fog: 0.5, groundOpacity: 0.3, roomOpen: true },
             objects: [
               { ...objects[0]!, model: board, light: { colour: 'red', reach: 3 } },
               {
@@ -329,6 +331,8 @@ describe('the rule: nothing new in a film is sent until it’s named (section 2.
       expect(sent).toContain(part);
     // Learners write retake notes to each other, about a performance (S1, 30 Dec 2026).
     expect(sent).not.toContain('Maya');
+    // How the ground and the Room look is the learner's to see (S1, 31 Dec 2026).
+    for (const field of ['groundOpacity', 'roomOpen']) expect(sent).not.toContain(field);
   });
 });
 

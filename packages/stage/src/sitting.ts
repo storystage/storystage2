@@ -128,7 +128,7 @@ export function thighsOf(
   places: ReadonlyMap<JointName, Vec3>,
   skin: ReadonlyMap<JointName | null, readonly Vec3[]>,
 ): Thighs | null {
-  const now = body.places(pose);
+  const now = body.ownPlaces(pose);
   const turns = modelTurns(pose);
   const straight = restCorrections(places);
   const hips = now.get(J('hips'))!;

@@ -64,46 +64,85 @@ const NEEDED = [
   'rightFoot',
 ].map(J);
 
+/** Where a model's joints rest once some of them have moved (`moved-joints.ts`). */
+export interface MovedBody {
+  readonly rest: ReadonlyMap<JointName, Vec3>;
+  /** The spine hangs beside the hips, not from them, as in Alice's own people. */
+  readonly hipsApart: boolean;
+}
+
 export class Body {
   readonly hipsHeight: number;
   /** How high the lowest joint rests: about an ankle's height. */
   readonly clearance: number;
   /** The lowest its arms can hang beside its body, in radians below level (`Shape.armHang`). */
   readonly armHang: number;
+  /** Where its joints are in a T-pose: those that have moved, where they are now. */
   private readonly rest: ReadonlyMap<JointName, Vec3>;
+  /** The same, as the model was made: what it stands, sits and steps by. */
+  private readonly own: ReadonlyMap<JointName, Vec3>;
+  /** Set when the hips have moved: how far, and whether that turns as the hips do. */
+  private readonly hipsMoved: { readonly by: Vec3; readonly turns: boolean } | null;
 
-  private constructor(rest: ReadonlyMap<JointName, Vec3>, armHang: number) {
+  private constructor(rest: ReadonlyMap<JointName, Vec3>, armHang: number, moved?: MovedBody) {
     this.armHang = armHang;
     // Posed from a T-pose, as the rig poses it, whatever pose the model rests in (`rest.ts`).
-    this.rest = tPosePlaces(rest, restCorrections(rest));
+    const straight = restCorrections(rest);
+    this.own = tPosePlaces(rest, straight);
+    this.rest = moved ? tPosePlaces(moved.rest, straight) : this.own;
+    const by = moved && sub(moved.rest.get(HIPS)!, rest.get(HIPS)!);
+    this.hipsMoved = by && length(by) > 0 ? { by, turns: moved.hipsApart } : null;
     this.hipsHeight = rest.get(HIPS)!.y;
     this.clearance = Math.min(...[...rest.values()].map((p) => p.y));
   }
 
-  /** A body for a model with humanoid joints where they should be, or null (a stand-in has none). */
-  static of(rest: ReadonlyMap<JointName, Vec3>, armHang = ARMS_HELD): Body | null {
+  /**
+   * A body for a model with humanoid joints where they should be, or null (a stand-in has none).
+   * `moved` is where they are once some of them have moved.
+   */
+  static of(
+    rest: ReadonlyMap<JointName, Vec3>,
+    armHang = ARMS_HELD,
+    moved?: MovedBody,
+  ): Body | null {
     if (!NEEDED.every((j) => rest.has(j))) return null;
     const hips = rest.get(HIPS)!;
     const head = rest.get(J('head'))!;
     // A stand-in puts every joint in one place.
     if (!(head.y - hips.y > 0.05 && hips.y > 0.05)) return null;
-    return new Body(rest, Math.max(armHang, ARMS_HELD));
+    return new Body(rest, Math.max(armHang, ARMS_HELD), moved);
   }
 
   /** Each joint the model has, where it is in a pose. */
   places(pose: HumanPose): Map<JointName, Vec3> {
+    return this.placesFrom(this.rest, pose, this.hipsMoved);
+  }
+
+  /** The same, as if none had moved: what somebody stands and sits by. */
+  ownPlaces(pose: HumanPose): Map<JointName, Vec3> {
+    return this.placesFrom(this.own, pose, null);
+  }
+
+  private placesFrom(
+    rest: ReadonlyMap<JointName, Vec3>,
+    pose: HumanPose,
+    moved: Body['hipsMoved'],
+  ): Map<JointName, Vec3> {
     const turns = modelTurns(pose);
     const out = new Map<JointName, Vec3>();
     const h = this.hipsHeight;
-    const hips = this.rest.get(HIPS)!;
-    out.set(HIPS, add(hips, v(pose.hips.x * h, pose.hips.y * h, pose.hips.z * h)));
+    const hips = add(this.own.get(HIPS)!, v(pose.hips.x * h, pose.hips.y * h, pose.hips.z * h));
+    out.set(
+      HIPS,
+      moved ? add(hips, moved.turns ? rotate(turns.get(HIPS)!, moved.by) : moved.by) : hips,
+    );
     for (const { joint } of HUMAN_BONES) {
-      if (joint === HIPS || !this.rest.has(joint)) continue;
+      if (joint === HIPS || !rest.has(joint)) continue;
       // The nearest joint above it that the model has.
       let above = PARENT.get(joint) ?? null;
-      while (above && !this.rest.has(above)) above = PARENT.get(above) ?? null;
+      while (above && !rest.has(above)) above = PARENT.get(above) ?? null;
       if (!above) continue;
-      const offset = sub(this.rest.get(joint)!, this.rest.get(above)!);
+      const offset = sub(rest.get(joint)!, rest.get(above)!);
       out.set(joint, add(out.get(above)!, rotate(turns.get(PARENT.get(joint)!)!, offset)));
     }
     return out;
@@ -138,7 +177,7 @@ export class Body {
 
   /** The pose lowered until its lowest joint is no higher than the lowest rests, as on the ground. */
   ground(pose: HumanPose): HumanPose {
-    const lowest = Math.min(...[...this.places(pose).values()].map((p) => p.y));
+    const lowest = Math.min(...[...this.ownPlaces(pose).values()].map((p) => p.y));
     if (lowest <= this.clearance + 1e-6) return pose;
     const drop = (lowest - this.clearance) / this.hipsHeight;
     return { turns: pose.turns, hips: v(pose.hips.x, pose.hips.y - drop, pose.hips.z) };
@@ -151,7 +190,7 @@ export class Body {
   lean(pose: HumanPose, turns: number): HumanPose {
     const model = modelTurns(pose);
     const by = axisTurns(v(0, 0, 1), turns);
-    const at = this.places(pose);
+    const at = this.ownPlaces(pose);
     const next = new Map(pose.turns);
     let back = v(0, 0, 0);
     for (const side of ['left', 'right'] as const) {
@@ -174,7 +213,7 @@ export class Body {
    * the clip for sitting on a chair needs one as high as their own knees.
    */
   feetUp(pose: HumanPose, floor: number): HumanPose {
-    const at = this.places(pose);
+    const at = this.ownPlaces(pose);
     const model = modelTurns(pose);
     const next = new Map(pose.turns);
     let raised = false;
@@ -186,7 +225,7 @@ export class Body {
       if (!middle) continue;
       // Each rests as high above its sole as it is above the ground when standing.
       const under = (j: JointName) =>
-        at.has(j) ? floor + this.rest.get(j)!.y - at.get(j)!.y : -Infinity;
+        at.has(j) ? floor + this.own.get(j)!.y - at.get(j)!.y : -Infinity;
       const below = Math.max(under(foot), under(toes));
       if (below <= 0) continue;
       // Standing has them a centimetre or two low, so it comes in gently as somebody sits down.
@@ -212,7 +251,7 @@ export class Body {
    * it so, as a child's on a chair, hang as they were.
    */
   feetDown(pose: HumanPose, floor: number): HumanPose {
-    const at = this.places(pose);
+    const at = this.ownPlaces(pose);
     const model = modelTurns(pose);
     const next = new Map(pose.turns);
     let lowered = false;
@@ -225,7 +264,7 @@ export class Body {
       const knee = at.get(lower);
       if (!knee) continue;
       const over = (j: JointName) =>
-        at.has(j) ? at.get(j)!.y - this.rest.get(j)!.y - floor : Infinity;
+        at.has(j) ? at.get(j)!.y - this.own.get(j)!.y - floor : Infinity;
       const gap = Math.min(over(foot), over(toes));
       const shin = sub(at.get(foot)!, knee);
       const level = Math.hypot(shin.x, shin.z);

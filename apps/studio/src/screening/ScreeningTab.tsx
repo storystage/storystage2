@@ -14,8 +14,12 @@ import {
   distributionProblems,
   exportFilm,
   hasSound,
+  longestFilm,
   usedModels,
+  type ExportFilmOptions,
+  type ExportProgress,
   type FilmExport,
+  type FilmMade,
   type FilmVoices,
 } from '@storystage/export';
 import { startRuntimeWorker, type RuntimeWorker, type Timeline } from '@storystage/playback';
@@ -81,8 +85,9 @@ import { frameDrawer } from '../storyboard/FramePicture.tsx';
 import { useCheckRun } from '../check/useCheckRun.ts';
 import type { OnPlayed } from '../lengths/sceneLengths.ts';
 import { LostPicture } from '../stage/LostPicture.tsx';
+import type { Stage } from '@storystage/stage';
 import { makeStage, hiddenCanvas, type ShownStage, type StageMaker } from '../stage/makeStage.ts';
-import type { ModelSourceHandle } from '../stage/useModelSource.ts';
+import type { AppModelSource, ModelSourceHandle } from '../stage/useModelSource.ts';
 import { useShownStage } from '../stage/useShownStage.ts';
 import { decodeForExport } from './decodeSound.ts';
 import type { ExportSlot } from './exportSlot.ts';
@@ -93,14 +98,16 @@ import { MoveStrip, NOT_SHOWN } from '../moving/MoveStrip.tsx';
 import { isDrag } from '../moving/stageMoves.ts';
 import { useAskWho } from '../lesson/askWho.ts';
 import { words } from '../strings.ts';
-import { saveFilm, saveFilmTo } from './saveFilm.ts';
+import { choosePlace, whyStopped, type ChosenPlace } from './filmPlace.ts';
+import { saveFilm } from './saveFilm.ts';
+import { fewPictures } from './fewPictures.ts';
 import { useFilmCredits } from './useFilmCredits.ts';
 import { useSavedPlace, type PlaceKeeper } from './useSavedPlace.ts';
 import type { StudioSoundOut } from '../sound/rehearseSounds.ts';
 import { SceneKeyButtons } from '../keys/SceneKeyButtons.tsx';
 import type { Place } from '../storyboard/place.ts';
 import type { Studio } from '../studio.ts';
-import { inTauri, inWindowsApp } from '../startHost.ts';
+import { inTauri, inWindowsApp, whichComputer } from '../startHost.ts';
 import { useViewerKeys } from '../viewerKeys.ts';
 
 /** Every run of a film plays the same way (WP6.5). */
@@ -110,7 +117,7 @@ export interface ScreeningTabProps {
   readonly studio: Studio;
   readonly host: HostInterface;
   /** The App's one model source, for every stage (`useModelSource`). */
-  readonly models: ModelSourceHandle;
+  readonly models: ModelSourceHandle & Pick<AppModelSource, 'hold'>;
   /**
    * Where the App keeps the running export, so it goes on when the learner changes tab (Keep
    * working); the App stops it when the studio closes.
@@ -415,6 +422,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
       seed: SEED,
       // Made on the first Play, in the press, so no audio starts before it.
       wake: () => props.soundOut?.get()?.wake(),
+      pictures: () => fewPictures(),
       sounds: (timeline) => {
         const out = props.soundOut?.get();
         return out ? measuredSounds(latest.current, timeline, out, soundSource) : null;
@@ -682,9 +690,8 @@ export function ScreeningTab(props: ScreeningTabProps) {
   // Export film: one job for the tab's life, so Keep working can close the dialog while it goes
   // on. Each run makes its own hidden stage and lets it go at the end. Leaving the tab stops it.
   const save = props.saveFilm ?? ((film: FilmExport) => saveFilm(host, film));
-  // Without the host's own save (the browser version, iPad for now), the film is saved by the
-  // folder picker or a download, which a browser allows only straight after a click: the film
-  // waits for Save it.
+  // Without the host's own save (Firefox and Safari, iPad for now), the film is saved by a
+  // download, which a browser allows only straight after a click: the film waits for Save it.
   const saveOnClick = !props.saveFilm && !host.picker.saveFilm;
   // The export the App keeps: one started here earlier, or a new one.
   const [job] = useState(() => exports.get() ?? new ExportJob({ save, saveOnClick }));
@@ -693,19 +700,36 @@ export function ScreeningTab(props: ScreeningTabProps) {
   useEffect(() => {
     if (exports.get() !== job) exports.put(job);
   }, [exports, job]);
-  /** The export as the learner asked for it: this film, these choices. */
-  const exportRun =
-    (chosen: ExportChoices): ExportRun =>
-    async (signal, onProgress) => {
-      await models.prepare(usedModels(production));
-      const hidden = await make(hiddenCanvas(RESOLUTIONS[chosen.resolution]), {
-        hidden: true,
-        models: models.source,
-      });
+  // Where the host can write a film as it's made, the learner chooses the place first, and the film
+  // can be longer (11.11).
+  const toDisk = !props.saveFilm && host.picker.startFilm !== undefined;
+  const device = { toDisk, computer: whichComputer() };
+  /** The film's own files, held from the press: an export goes on when another film is opened. */
+  const holdFilm = () => {
+    const held = models.hold();
+    const clips = new Map(
+      (production.manifest.sounds ?? []).map((clip) => [clip.id, soundSource.bytes(clip)]),
+    );
+    return { ...held, clip: (id: string) => clips.get(id) ?? null };
+  };
+  /** The film as the learner asked for it: these choices, and what's `held`, let go as it ends. */
+  const exporting =
+    <Film,>(
+      chosen: ExportChoices,
+      held: ReturnType<typeof holdFilm>,
+      film: (options: Omit<ExportFilmOptions, 'file'>) => Promise<Film>,
+    ) =>
+    async (signal: AbortSignal, onProgress: (progress: ExportProgress) => void): Promise<Film> => {
+      let hidden: Stage | null = null;
       try {
-        return await exportFilm({
+        await held.prepare(usedModels(production));
+        hidden = await make(hiddenCanvas(RESOLUTIONS[chosen.resolution]), {
+          hidden: true,
+          models: held.source,
+        });
+        return await film({
           production,
-          find: models.item,
+          find: held.item,
           ...(props.settableModels ? { settableModels: props.settableModels } : {}),
           stage: hidden,
           startWorker,
@@ -716,15 +740,74 @@ export function ScreeningTab(props: ScreeningTabProps) {
           ...(props.voices ? { voices: props.voices } : {}),
           // Its Sound FX and music: the film's imported files and the shelf's.
           shelf: models.shelf,
-          sounds: filmSoundFiles(production, soundSource, props.decodeSound ?? decodeForExport),
-          // An app refuses a file over the host's limit; a browser saves any.
-          ...(host.picker.saveFilm ? { maxBytes: FILE_LIMIT } : {}),
+          sounds: filmSoundFiles(
+            production,
+            { ...soundSource, bytes: (clip) => held.clip(clip.id) },
+            props.decodeSound ?? decodeForExport,
+          ),
+          limit: longestFilm(device, chosen.resolution),
           ...props.exportOptions,
         });
       } finally {
-        hidden.dispose();
+        hidden?.dispose();
+        held.release();
       }
     };
+  /** Held in memory until it's made, then saved. */
+  const exportRun =
+    (chosen: ExportChoices): ExportRun =>
+    (signal, onProgress) =>
+      exporting(chosen, holdFilm(), (options) =>
+        // An app refuses a file over the host's limit; a browser saves any.
+        exportFilm({ ...options, ...(host.picker.saveFilm ? { maxBytes: FILE_LIMIT } : {}) }),
+      )(signal, onProgress);
+  /** Written where the learner chose, as it's made. */
+  const exportInto =
+    (
+      chosen: ExportChoices,
+      held: ReturnType<typeof holdFilm>,
+      { file }: ChosenPlace,
+    ): ExportRun<FilmMade> =>
+    async (signal, onProgress) => {
+      try {
+        const run = exporting(chosen, held, (options) => exportFilm({ ...options, file }));
+        return await run(signal, onProgress);
+      } catch (e) {
+        // The export takes its file away, but not if something failed before it began.
+        await file.discard().catch(() => undefined);
+        throw whyStopped(e);
+      }
+    };
+  const startExport = (chosen: ExportChoices, seconds: number) => {
+    const { picker } = host;
+    if (!toDisk || !picker.startFilm) return job.start(exportRun(chosen));
+    let held: ReturnType<typeof holdFilm> | null = null;
+    // A browser opens its dialog only straight from the press, so nothing is awaited before it.
+    job.startIn(
+      () => {
+        const holding = (held = holdFilm());
+        return choosePlace(
+          picker as Required<Pick<typeof picker, 'startFilm'>>,
+          production.manifest.title,
+          { seconds, resolution: chosen.resolution },
+        ).then(
+          // Given up before the export began, as when the studio closes: nothing else lets it go.
+          (place) => ({
+            ...place,
+            discard: () => {
+              holding.release();
+              return place.discard();
+            },
+          }),
+          (e: unknown) => {
+            holding.release();
+            throw e;
+          },
+        );
+      },
+      (place) => exportInto(chosen, held ?? holdFilm(), place),
+    );
+  };
   const exportState = useSyncExternalStore(
     (l) => job.subscribe(l),
     () => job.state,
@@ -797,7 +880,16 @@ export function ScreeningTab(props: ScreeningTabProps) {
     makeStage: make,
     startWorker,
     seed: SEED,
-    busy: !active || going || check.running !== null || exportState.kind === 'running',
+    // Until the first picture is there (one that was lost may never be), and while it's asked
+    // whether to carry on or start again: Play comes next.
+    busy:
+      !active ||
+      going ||
+      (ready === null && !noPicture) ||
+      (asking !== null && !exportOpen) ||
+      check.running !== null ||
+      exportState.kind === 'running',
+    soon: exportOpen,
   });
   // A game measured only part-way is as long as the export will make it, once that's known.
   const exportTimeline =
@@ -870,10 +962,12 @@ export function ScreeningTab(props: ScreeningTabProps) {
               ? { ...exportState, reasons: exportState.reasons.map(ask) }
               : exportState
           }
-          onExport={(chosen) => job.start(exportRun(chosen))}
+          onExport={startExport}
           onStop={() => job.stop()}
           onSaveAgain={() => void job.saveAgain()}
-          saveTo={!props.saveFilm && saveFilmTo(host) === 'folder' ? 'folder' : 'file'}
+          // The apps ask for a file, whose captions go beside it; a browser asks for a folder.
+          saveTo={toDisk && !host.picker.saveFilm ? 'folder' : 'file'}
+          device={device}
           voices={props.voicesOffer}
         />
         {props.voicesOffer}
@@ -998,7 +1092,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
                       (stage && run > 0 && playingScene ? (
                         <MoveStrip
                           hidden={!!state.question}
-                          key={run}
+                          key={`moves-${run}`}
                           viewer={stage.viewer}
                           scene={playingScene}
                           playing={state.playing}
@@ -1012,7 +1106,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
                       ))}
                     {state.question && (
                       <QuestionBox
-                        key={state.question.id}
+                        key={`question-${state.question.id}`}
                         {...state.question}
                         onAnswer={(answer) => slot.get()?.answer(state.question!.id, answer)}
                       />

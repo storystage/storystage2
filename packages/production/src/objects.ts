@@ -22,6 +22,7 @@ import {
   type BackstageId,
   type LightChange,
   type ObjectId,
+  type PictureLight,
   type SceneObjectSetup,
   type StandIn,
   type StoryClass,
@@ -30,7 +31,7 @@ import {
 } from '@storystage/story-api';
 import { skeletonOf } from '@storystage/backstage';
 import { isCodeName } from './markers.ts';
-import { keptJoints } from './pose.ts';
+import { JOINT_PLACE_MAX, keptJoints, keptPlaces } from './pose.ts';
 import { applyProgramEdits, type SceneRefusal, type SceneStepResult } from './scenes.ts';
 import { above } from './underside.ts';
 import { STAND_IN_SIZE_MAX, lightChangeProblems } from './validate.ts';
@@ -267,6 +268,12 @@ export interface ObjectChange {
    */
   readonly joints?: SceneObjectSetup['joints'];
   /**
+   * Where all its joints start (format 1.21.0; spec 25), in place of the set-up's. `{}` puts each
+   * back where the model has it. Refused where opening the file would drop any of it, as a pose is.
+   * With `joints: {}` too, it's back to rest in one step.
+   */
+  readonly jointPlaces?: SceneObjectSetup['jointPlaces'];
+  /**
    * All of a light's own values, in place of those it had (spec 21 section 5): only where they
    * differ from its Backstage item's. `{}` is the item's own, and leaves nothing in the file.
    */
@@ -281,6 +288,8 @@ export interface ObjectChange {
   readonly size?: Vec3;
   /** The colour of a billboard's back, as `paint` is. `null` takes it off. */
   readonly backPaint?: string | null;
+  /** How the picture on a simple shape is lit. `null` is always as bright as its file. */
+  readonly pictureLight?: PictureLight | null;
 }
 
 /**
@@ -328,7 +337,12 @@ export function withObject(
   }
   if (change.backPaint != null && object.class !== 'Billboard')
     return { code: 'refused', reason: 'It isn’t a billboard.' };
-  const { paint, backPaint, size, ...rest } = change;
+  if (
+    change.pictureLight != null &&
+    (object.frontPicture === undefined || object.class === 'Billboard')
+  )
+    return { code: 'refused', reason: 'It isn’t a shape with a picture.' };
+  const { paint, backPaint, pictureLight, size, ...rest } = change;
   let sized: Pick<SceneObjectSetup, 'model' | 'transform'> | null = null;
   if (size !== undefined) {
     if (typeof object.model === 'string')
@@ -346,7 +360,7 @@ export function withObject(
       transform: { ...transform, position: above(transform, taller * transform.scale.y) },
     };
   }
-  let changed: Omit<ObjectChange, 'paint' | 'backPaint' | 'size'> = rest;
+  let changed: Omit<ObjectChange, 'paint' | 'backPaint' | 'pictureLight' | 'size'> = rest;
   let atRest = false;
   // `{}` is every joint at rest, which any object may be, a stand-in included.
   if (change.joints !== undefined && Object.keys(change.joints).length === 0) atRest = true;
@@ -365,6 +379,22 @@ export function withObject(
     atRest = kept.joints === undefined;
     changed = { ...rest, joints: kept.joints };
   }
+  let unmoved = false;
+  if (change.jointPlaces !== undefined) {
+    // `{}` is every joint where its model has it, as `joints: {}` is every joint at rest.
+    const none = Object.keys(change.jointPlaces).length === 0;
+    const kept = none ? null : keptPlaces({ ...object, jointPlaces: change.jointPlaces }, 'places');
+    if (kept && kept.dropped.length > 0)
+      return {
+        code: 'refused',
+        reason:
+          typeof object.model !== 'string' || skeletonOf(object.class) === null
+            ? 'It has no joints to move.'
+            : `A joint can start at most ${JOINT_PLACE_MAX} metres from where its model has it.`,
+      };
+    unmoved = !kept?.places;
+    if (kept?.places) changed = { ...changed, jointPlaces: kept.places };
+  }
   const apply = (o: SceneObjectSetup): SceneObjectSetup => {
     const next: { -readonly [K in keyof SceneObjectSetup]?: SceneObjectSetup[K] } = {
       ...o,
@@ -372,11 +402,14 @@ export function withObject(
       ...changed,
       ...(paint != null ? { paint } : {}),
       ...(backPaint != null ? { backPaint } : {}),
+      ...(pictureLight != null ? { pictureLight } : {}),
     };
     if (paint === null) delete next.paint;
     if (backPaint === null) delete next.backPaint;
+    if (pictureLight === null) delete next.pictureLight;
     // An empty pose is every joint at rest: the field goes, so a file never holds `joints: {}`.
     if (atRest) delete next.joints;
+    if (unmoved) delete next.jointPlaces;
     // Nor `light: {}`: a light with its item's own values says nothing.
     if (next.light && Object.keys(next.light).length === 0) delete next.light;
     return next as SceneObjectSetup;

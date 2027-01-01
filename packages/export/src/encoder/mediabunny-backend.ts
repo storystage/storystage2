@@ -10,6 +10,7 @@ import {
   Output,
   QUALITY_HIGH,
   Quality,
+  StreamTarget,
   VideoSample,
   VideoSampleSource,
   canEncodeAudio,
@@ -17,6 +18,12 @@ import {
 } from 'mediabunny';
 import { aacFallbackReady } from './aac-fallback.ts';
 import type { EncoderBackend, EncoderSession, SessionConfig } from './backend.ts';
+
+/** The most written to a film's file at once. */
+const WRITE_BYTES = 4 * 1024 * 1024;
+/** The fewest samples of sound in a packet, by Mediabunny's own advice, with a third to spare. */
+const PACKET_SAMPLES = 512;
+const SPARE = 4 / 3;
 
 export const mediabunnyBackend: EncoderBackend = {
   canEncodeVideo: (codec, width, height) =>
@@ -30,9 +37,18 @@ export const mediabunnyBackend: EncoderBackend = {
   },
 
   async open(config: SessionConfig): Promise<EncoderSession> {
+    const { write } = config;
+    const buffer = write ? null : new BufferTarget();
+    // Its tables go at the start either way, so it plays before it's all read: with `write`, in
+    // room kept for them, so nothing else is held.
     const output = new Output({
-      format: new Mp4OutputFormat({ fastStart: 'in-memory' }),
-      target: new BufferTarget(),
+      format: new Mp4OutputFormat({ fastStart: write ? 'reserve' : 'in-memory' }),
+      target:
+        buffer ??
+        new StreamTarget(
+          new WritableStream({ write: ({ data, position }) => write!(position, data) }),
+          { chunked: true, chunkSize: WRITE_BYTES },
+        ),
     });
     let bytes = 0;
     const count = (packet: { readonly data: Uint8Array }) => {
@@ -47,7 +63,10 @@ export const mediabunnyBackend: EncoderBackend = {
       keyFrameInterval: config.keyFrameSeconds,
       sizeChangeBehavior: 'deny',
     });
-    output.addVideoTrack(video, { frameRate: config.fps });
+    output.addVideoTrack(video, {
+      frameRate: config.fps,
+      ...(write ? { maximumPacketCount: Math.ceil(config.seconds * config.fps) } : {}),
+    });
     const audio = config.audio
       ? new AudioSampleSource({
           codec: config.audio.codec,
@@ -55,7 +74,17 @@ export const mediabunnyBackend: EncoderBackend = {
           onEncodedPacket: count,
         })
       : null;
-    if (audio) output.addAudioTrack(audio);
+    if (audio)
+      output.addAudioTrack(
+        audio,
+        write
+          ? {
+              maximumPacketCount: Math.ceil(
+                (SPARE * config.seconds * config.audio!.sampleRate) / PACKET_SAMPLES + 16,
+              ),
+            }
+          : {},
+      );
     await output.start();
     const duration = 1 / config.fps;
     return {
@@ -98,7 +127,7 @@ export const mediabunnyBackend: EncoderBackend = {
       bytes: () => bytes,
       async finish() {
         await output.finalize();
-        return output.target.buffer!;
+        return buffer && buffer.buffer!;
       },
       async cancel() {
         await output.cancel();

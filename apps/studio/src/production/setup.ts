@@ -21,6 +21,7 @@ export {
   backdropPartOf,
   withBackdrop,
   withCamera,
+  withRoomOpen,
   type BackdropPart,
 } from '@storystage/staging';
 

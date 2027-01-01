@@ -182,9 +182,21 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
     expect(tall('CAT', 0.73)).toBeCloseTo(1.28);
     expect(tall('ace', 0.53)).toBeCloseTo(1.28);
     expect(tall('Page', 0.94)).toBeCloseTo(1.28);
-    const scaled = made(says('Hi'), call(on(score), 'SModel', 'setScale', make('Scale', 2, 2, 2)));
-    expect(lineOf(scaled)).toBeCloseTo(1.28);
-    near(scaled.transform.scale, { x: 2, y: 2, z: 2 });
+    // Its scale is its letters', which are 12 high before it: Alice's own text starts at a twelfth.
+    const scale = (by: number) => call(on(score), 'SModel', 'setScale', make('Scale', by, by, by));
+    const scaled = (by: number) => made(says('Hi'), scale(by));
+    expect(lineOf(scaled(1 / 12))).toBeCloseTo(1.28);
+    expect(lineOf(scaled(0.027))).toBeCloseTo(0.415);
+    near(scaled(2).transform.scale, { x: 1, y: 1, z: 1 });
+    // The last of the two counts.
+    const sized = call(on(score), 'SModel', 'setSize', make('Size', 2, 7.3, 0.1));
+    expect(lineOf(made(says('CAT'), sized, scale(1 / 12)))).toBeCloseTo(1.28);
+    expect(lineOf(made(says('CAT'), scale(1 / 12), sized))).toBeCloseTo(12.8);
+    // They're 8% as thick as they are tall, whatever depth Alice says.
+    const thick = ({ model }: ReturnType<typeof made>) =>
+      typeof model === 'string' ? 0 : model.size!.z;
+    expect(thick(plain)).toBeCloseTo(0.08);
+    expect(thick(made(says('CAT'), sized))).toBeCloseTo(0.8);
     // One that says nothing yet shows nothing, not a labelled outline.
     expect(made().text).toBe('');
     const long = made(says('🦉'.repeat(1001)));
@@ -835,13 +847,18 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
           ['TAIL_1', { x: 0.5, y: -0.5, z: 0.5, w: 0.5 }],
         ]),
         gap: read.gaps[0],
+        places: new Map(),
+        moved: expect.objectContaining({ what: 'cat’s joints' }) as unknown,
       },
     ]);
     // Whatever takes the place of the one Alice posed has other bones.
     expect(pose(false, turned).poses).toEqual([]);
-    expect(says(at('getHead', 1), at('getNeck', 1))).toEqual(['cat’s joints']);
-    // Alice writes them all when the cat is made bigger, and nothing is lost.
-    expect(says(...Array.from({ length: 12 }, (_, i) => at('getHead', i)))).toEqual([]);
+    // Alice writes where each joint is when the cat is only made bigger. So it's `withPoses`, which
+    // can see where they usually are, that says whether one was moved.
+    expect(says(at('getHead', 1), at('getNeck', 1))).toEqual([]);
+    expect(pose(true, at('getHead', 1)).poses).toMatchObject([
+      { gap: null, places: new Map([['HEAD', { x: 1, y: 0, z: 0 }]]) },
+    ]);
 
     const picture = make('ImageSource');
     const none = n('NullLiteral');
@@ -853,12 +870,95 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
   });
 
   it('says nothing more of an object that was left out', () => {
-    const room = field('room', javaType('SRoom'), create(javaType('SRoom')));
+    const joystick = field('joystick', javaType('SJoystick'), create(javaType('SJoystick')));
     const { asCode, gaps } = importSetUp(
-      world([room], [call(on(room), 'SRoom', 'setFloorPaint', constant('Color', 'RED'))]),
+      world(
+        [joystick],
+        [call(on(joystick), 'SJoystick', 'setFloorPaint', constant('Color', 'RED'))],
+      ),
     );
     expect(asCode).toEqual([]);
-    expect(gaps.map((g) => g.what)).toEqual(['room, Alice’s SRoom']);
+    expect(gaps.map((g) => g.what)).toEqual(['joystick, Alice’s SJoystick']);
+  });
+
+  describe('Alice’s room', () => {
+    const room = field('room', javaType('SRoom'), create(javaType('SRoom')));
+    const ground = field('ground', javaType('SGround'), create(javaType('SGround')));
+    const set = (name: string, value: AliceNode) => call(on(room), 'SRoom', name, value);
+    const paint = (floor: string, wall: string, ceiling: string) => [
+      set('setFloorPaint', constant('Color', floor)),
+      set('setWallPaint', constant('Color', wall)),
+      set('setCeilingPaint', constant('Color', ceiling)),
+    ];
+    const usual = [
+      ...paint('REDWOOD', 'YELLOW', 'WHITE'),
+      set('setOpacity', n('IntegerLiteral', { value: 1 })),
+      set('setVehicle', n('ThisExpression')),
+    ];
+    const ROOM = { ground: 'storystage/Ground/room', roomOpen: true };
+    const come = (fields: AliceNode[], statements: AliceNode[]) => {
+      const got = importSetUp(world(fields, statements), {
+        grounds: { GRASS: backstageId('storystage/Ground/grass') },
+      });
+      expect(got.asCode).toEqual([]);
+      return { backdrop: got.setup.backdrop, says: got.gaps.map((g) => g.what) };
+    };
+
+    it('is StoryStage’s Room, that a camera outside can see into', () => {
+      expect(come([room], usual)).toEqual({ backdrop: ROOM, says: [] });
+    });
+
+    it('says what our Room hasn’t got: its colours, how see-through it is, and where', () => {
+      const says = (...statements: AliceNode[]) => {
+        const got = come([room], [...usual, ...statements]);
+        expect(got.backdrop).toEqual(ROOM);
+        return got.says;
+      };
+      const colours = ['the room’s own colours or patterns'];
+      expect(says(...paint('BLACK_TILES', 'BLACK', 'BLACK_TILES'))).toEqual(colours);
+      expect(says(set('setWallPaint', make('Color', 0.1, 0.2, 0.3)))).toEqual(colours);
+      expect(says(set('setOpacity', n('DoubleLiteral', { value: 0.5 })))).toEqual([
+        'the room’s opacity',
+      ]);
+      const at = (x: number) => set('setPositionRelativeToVehicle', make('Position', x, 0, 0));
+      expect(says(at(2))).toEqual(['where the room is']);
+      expect(says(at(0))).toEqual([]);
+      const turn = make('Orientation', 0, 0.707, 0, 0.707);
+      expect(says(set('setOrientationRelativeToVehicle', turn))).toEqual(['where the room is']);
+      expect(says(set('setVehicle', on(cat)))).toEqual(['where the room is']);
+    });
+
+    it('takes the place of the ground outside it, unless nobody could see one of them', () => {
+      const grass = (opacity: number) => [
+        call(on(ground), 'SGround', 'setPaint', constant('SurfaceAppearance', 'GRASS')),
+        call(on(ground), 'SGround', 'setOpacity', n('DoubleLiteral', { value: opacity })),
+      ];
+      expect(come([room, ground], [...usual, ...grass(0.5)])).toEqual({
+        backdrop: ROOM,
+        says: ['the ground outside the room'],
+      });
+      expect(come([room, ground], [...usual, ...grass(0)])).toEqual({ backdrop: ROOM, says: [] });
+      const unseen = set('setOpacity', n('DoubleLiteral', { value: 0 }));
+      expect(come([room, ground], [...usual, unseen, ...grass(1)])).toEqual({
+        backdrop: { ground: 'storystage/Ground/grass' },
+        says: [],
+      });
+      expect(come([room], [...paint('MARBLE', 'BLACK', 'WHITE'), unseen])).toEqual({
+        backdrop: {},
+        says: [],
+      });
+    });
+
+    it('is the first one, where a scene has two', () => {
+      const other = field('attic', javaType('SRoom'), create(javaType('SRoom')));
+      expect(come([room, other], usual)).toEqual({
+        backdrop: ROOM,
+        says: ['attic, Alice’s SRoom'],
+      });
+      expect(importSetUp(world([room, other], usual)).gaps.map((g) => g.why)).toEqual([
+        'A scene in StoryStage can have only one room, so this one was left out.',
+      ]);
+    });
   });
 
   it('gives the backdrop a sky, lighting and fog Backstage has, and keeps others as code', () => {
@@ -902,10 +1002,40 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
       );
     const moon = constant('SGround$SurfaceAppearance', 'MOON');
     expect(painted(moon).setup.backdrop).toEqual({ ground: 'Ground/Moon' });
-    expect(painted(moon, 0)).toMatchObject({ setup: { backdrop: {} }, gaps: [] });
+    expect(painted(moon, 0)).toMatchObject({ setup: { backdrop: {} }, gaps: [], asCode: [] });
+    // One you can see into is as solid as it was in Alice (spec 25).
+    expect(painted(moon, 0.3)).toMatchObject({ asCode: [], gaps: [] });
+    expect(painted(moon, 0.3).setup.backdrop).toEqual({
+      ground: 'Ground/Moon',
+      groundOpacity: 0.3,
+    });
+    // Our swamp is see-through already, so it's said only of one that isn't as ours is.
+    const swamp = (...opacities: number[]) =>
+      importSetUp(
+        world(
+          [ground],
+          [
+            call(on(ground), 'SGround', 'setPaint', constant('SGround$SurfaceAppearance', 'SWAMP')),
+            ...opacities.map((value) =>
+              call(on(ground), 'SGround', 'setOpacity', n('DoubleLiteral', { value })),
+            ),
+          ],
+        ),
+        { grounds: { SWAMP: backstageId('Ground/Swamp') } },
+      );
+    expect(swamp(0.7)).toMatchObject({ asCode: [], gaps: [] });
+    expect(swamp(0.7).setup.backdrop).toEqual({ ground: 'Ground/Swamp' });
+    expect(swamp(1).setup.backdrop).toEqual({ ground: 'Ground/Swamp', groundOpacity: 1 });
+    // The last one counts.
+    expect(swamp(0, 0.7).setup.backdrop).toEqual({ ground: 'Ground/Swamp' });
+    expect(swamp(1, 0).setup.backdrop).toEqual({});
     const own = painted(make('Color', 0.1, 0.2, 0.3));
     expect(own.setup.backdrop).toEqual({});
     expect(own.gaps.map((g) => g.what)).toEqual(['the ground’s own colour or picture']);
+    // With no ground there's nothing more to say.
+    const none = painted(make('Color', 0.1, 0.2, 0.3), 0.3);
+    expect(none.gaps).toHaveLength(1);
+    expect(none.setup.backdrop).toEqual({});
   });
 
   it('scales flat terrain by its width, as it has no height, and never to nothing', () => {

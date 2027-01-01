@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { ALL_FORMATS, BufferSource, Input } from 'mediabunny';
+import { inFolder, readFromFolder, standInFolder } from '../filmFolder.ts';
 import { openSettings, settingsTab } from '../openSettings.ts';
 
 // The M6 gate, "Distribution" (workplan section 5; WP18.2): signed apps for Windows, macOS, iPad
@@ -11,53 +12,6 @@ import { openSettings, settingsTab } from '../openSettings.ts';
 // The native layer's parts of WP15's done-when have their own tests in CI (desktop.yml): the
 // policy and the school lock, the allowlist that refuses an unlisted model or system prompt, and
 // thirty clients backing off without a retry storm. The rollback drill is spec 05, section 4.7.
-
-/** Each file the export saved, as the folder picker received it. */
-interface Saved {
-  readonly file: string;
-  readonly bytes: number[];
-}
-
-/**
- * The browser's folder picker, which a test can't drive, stood in for in the page: each file
- * written into the folder is kept on `window`. The studio's own code, from Export film to the
- * files' bytes, runs as it does for a learner. Like Chrome's, it opens only within 5 seconds of
- * a click or key press, so a film saved long after Export film was pressed fails here as it does
- * there. (`navigator.userActivation.isActive` can't tell: under Playwright a click never expires.)
- */
-function standInFolder(page: Page) {
-  return page.addInitScript(() => {
-    const saved: { file: string; bytes: number[] }[] = [];
-    (window as unknown as { savedFilm: typeof saved }).savedFilm = saved;
-    let pressed = -Infinity;
-    for (const kind of ['pointerdown', 'keydown'])
-      addEventListener(kind, (e) => void (e.isTrusted && (pressed = performance.now())), true);
-    (window as unknown as Record<string, unknown>).showDirectoryPicker = async () => {
-      if (performance.now() - pressed > 5_000)
-        throw new DOMException(
-          'Must be handling a user gesture to show a file picker.',
-          'SecurityError',
-        );
-      return {
-        async getFileHandle(file: string) {
-          return {
-            async createWritable() {
-              const parts: Uint8Array[] = [];
-              return {
-                write: async (b: Uint8Array) => void parts.push(new Uint8Array(b)),
-                close: async () => {
-                  const bytes: number[] = [];
-                  for (const part of parts) for (const byte of part) bytes.push(byte);
-                  saved.push({ file, bytes });
-                },
-              };
-            },
-          };
-        },
-      };
-    };
-  });
-}
 
 /** The MP4 read back: its tracks, size, frames and length, as the export's own test reads them. */
 async function readBack(bytes: Uint8Array) {
@@ -94,25 +48,20 @@ test('M6: the three-scene film exports to an MP4, with its captions saved beside
   });
   await dialog.getByRole('textbox', { name: 'Under the title' }).fill('A film by Gate Class');
   await dialog.getByRole('button', { name: 'Export film' }).click();
-  // In the browser the film waits for a click: the folder picker opens only straight after one.
-  // Chromium can pick a folder, so the dialog says so (the owner's choice, 5 December).
-  await expect(dialog.getByText('is made. Now choose a folder for it')).toBeVisible({
+  // Chromium asks for a folder as Export film is pressed, and the film is written there as it's
+  // made (11.11), so nothing more is pressed.
+  await expect(dialog.getByText(/is saved, with its captions beside it\./)).toBeVisible({
     timeout: 200_000,
   });
-  await dialog.getByRole('button', { name: 'Choose a folder…' }).click();
-  await expect(dialog.getByText(/is saved, with its captions beside it\./)).toBeVisible({
-    timeout: 30_000,
-  });
 
-  const saved = await page.evaluate(() => (window as unknown as { savedFilm: Saved[] }).savedFilm);
-  const named = (end: string) => saved.find((s) => s.file.endsWith(end));
-  expect(saved.map((s) => s.file).sort()).toEqual(
-    ['.mp4', '.srt', '.vtt'].map((end) => `The Lost Penguin (demo)${end}`),
+  const title = 'The Lost Penguin (demo)';
+  expect(Object.keys(await inFolder(page)).sort()).toEqual(
+    ['.mp4', '.srt', '.vtt'].map((end) => `${title}${end}`),
   );
 
   // The MP4: H.264 at 720p, 30 frames a second for the whole film. The demo has no speak lines,
   // so nothing in it makes a sound; a film that has one carries AAC (the export's own test).
-  const film = await readBack(new Uint8Array(named('.mp4')!.bytes));
+  const film = await readBack(await readFromFolder(page, `${title}.mp4`));
   console.log(`M6 export: ${JSON.stringify(film)}`);
   expect(film.video).toMatchObject({ codec: 'avc', width: 1280, height: 720 });
   expect(film.video!.frames).toBe(Math.round(film.duration * 30));
@@ -121,8 +70,8 @@ test('M6: the three-scene film exports to an MP4, with its captions saved beside
   if (film.audio) expect(film.audio.codec).toBe('aac');
 
   // The captions, in both formats: each line the film says, timed.
-  const vtt = new TextDecoder().decode(new Uint8Array(named('.vtt')!.bytes));
-  const srt = new TextDecoder().decode(new Uint8Array(named('.srt')!.bytes));
+  const vtt = new TextDecoder().decode(await readFromFolder(page, `${title}.vtt`));
+  const srt = new TextDecoder().decode(await readFromFolder(page, `${title}.srt`));
   expect(vtt.startsWith('WEBVTT')).toBe(true);
   expect(srt).toMatch(/^1\r?\n\d\d:\d\d:\d\d,\d\d\d --> \d\d:\d\d:\d\d,\d\d\d/);
   // A cue's words: not its timing line ("start --> end").

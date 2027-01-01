@@ -97,6 +97,8 @@ IT managers can fix the settings so they can't be changed on the device: with a 
 | `study.enabled` | The editor study, in pilot schools only |
 | `update.channel`, `update.automatic`, `update.pin` | On Windows: stable or pilot updates, or none; whether they install automatically or wait for someone to choose them; and holding a version through a term. [More on updates](it-requirements.md#updates) |
 
+**Who may import models** is about adding models to the class's Backstage. It doesn't stop anybody opening a film, or an Alice world, that already has its own models. Those models stay in that film only, and go through the same checks as any import. If nobody has said where one came from, the film can be shown in school but not shared outside it.
+
 The Prompter's four levels come from the first three: off, Explain only, Plan only, or Full. A lock only ever narrows what's allowed: it can't switch the Prompter on for a learner, who still needs an adult to set it up. If the policy can't be read, the Prompter, talk to type, importing models, the model search and updates are all off. The code editor isn't locked, though, and pupils start in Blocks. **[Open: a ready-made example for each platform, with the release (WP15.3).]**
 
 #### Check the lock on a Windows computer

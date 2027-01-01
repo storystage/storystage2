@@ -4,6 +4,7 @@ export type {
   AudioCodecChoice,
   EncoderBackend,
   EncoderSession,
+  FilmTarget,
   Frame,
   SessionConfig,
 } from './backend.ts';

@@ -235,12 +235,28 @@ describe('importAlicePlayerWorld', () => {
     expect(sams.broughtModels).toMatchObject([{ origin: 'own', maker: 'Sam' }]);
   });
 
-  it('reports the world’s own pictures, which come later', async () => {
+  it('says nothing of a picture that nothing wears', async () => {
     const r = await opened(
       playerArchive({ resources: [{ name: 'my wall', file: 'resources/w.png', type: 'image' }] }),
     );
-    expect(r.report.gaps).toMatchObject([{ kind: 'value', what: 'the picture my wall' }]);
-    expect(r.report.counts.value).toBe(1);
+    expect(r.pictures).toEqual([]);
+    expect(r.report.gaps).toEqual([]);
+  });
+
+  it('hands over a billboard’s picture, found by the name the code has, and not its name', async () => {
+    const bytes = new Uint8Array([1, 2, 3]);
+    const r = await opened(
+      playerArchive({
+        resources: [{ name: 'ada at home', file: 'resources/ada.png', type: 'image' }],
+        scene: {
+          fields: '  SBillboard u_sign <- new SBillboard();',
+          setUp: '    this.u_sign.setPaint(paint: new ImageSource(imageResource: "ada at home"));',
+        },
+        entries: new Map([['resources/ada.png', bytes]]),
+      }),
+    );
+    expect(r.pictures).toEqual([{ object: 'sign', side: 'front', bytes }]);
+    expect(JSON.stringify([r.production, r.report, r.pictures])).not.toMatch(/ada/i);
   });
 
   it('says how far through the models it is', async () => {

@@ -26,7 +26,13 @@ import {
   type SceneObjectSetup,
 } from '@storystage/story-api';
 import { describe, expect, it, vi } from 'vitest';
-import type { AudioChunk, EncoderBackend, Frame, SessionConfig } from '../encoder/backend.ts';
+import type {
+  AudioChunk,
+  EncoderBackend,
+  FilmTarget,
+  Frame,
+  SessionConfig,
+} from '../encoder/backend.ts';
 import { ExportError } from '../encoder/export-mp4.ts';
 import {
   FilmRefused,
@@ -40,7 +46,7 @@ import {
 } from './export-film.ts';
 import { usedModels } from './credits.ts';
 import type { FramePart } from './overlay.ts';
-import { FILM_FILE_LIMIT, LONGEST_4K } from './size.ts';
+import { FILM_FILE_LIMIT, LONGEST_4K, longestFilm } from './size.ts';
 import type { FilmSounds } from './mix.ts';
 import type { FilmVoices, VoicedLine } from './soundtrack.ts';
 
@@ -158,6 +164,46 @@ describe('exportFilm', () => {
       const stop = new AbortController();
       const stopped = setup({ signal: stop.signal, onProgress: () => stop.abort() });
       await expect(exportFilm(stopped.options)).rejects.toThrow();
+      expect(held).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('holds a lock while it runs, and lets go when it ends, is stopped or fails', async () => {
+    await settle();
+    let held = 0;
+    const request = async (_name: string, hold: () => Promise<void>) => {
+      held++;
+      await hold();
+      held--;
+    };
+    vi.stubGlobal('navigator', { locks: { request } });
+    try {
+      const during: number[] = [];
+      await exportFilm(setup({ onProgress: () => void during.push(held) }).options);
+      await settle();
+      expect(new Set(during)).toEqual(new Set([1]));
+      expect(held).toBe(0);
+      const stop = new AbortController();
+      const stopped = setup({
+        signal: stop.signal,
+        onProgress: () => {
+          during.push(held);
+          stop.abort();
+        },
+      });
+      await expect(exportFilm(stopped.options)).rejects.toThrow();
+      await settle();
+      const failing = setup({
+        onProgress: () => {
+          during.push(held);
+          throw new Error('It broke');
+        },
+      });
+      await expect(exportFilm(failing.options)).rejects.toThrow('Something went wrong');
+      await settle();
+      expect(new Set(during)).toEqual(new Set([1]));
       expect(held).toBe(0);
     } finally {
       vi.unstubAllGlobals();
@@ -428,6 +474,55 @@ describe('exportFilm', () => {
     expect(seen.at(-1)!.fraction).toBe(1);
   });
 
+  describe('written to the disk as it’s made (11.11)', () => {
+    const place = () => {
+      const calls: string[] = [];
+      const file: FilmTarget = {
+        write: async () => void calls.push('write'),
+        discard: async () => void calls.push('discard'),
+      };
+      return { file, calls };
+    };
+
+    it('gives the film’s file to the encoder, and leaves it for the caller to finish', async () => {
+      await settle();
+      const { file, calls } = place();
+      const { options, encoder } = setup({ file });
+      const film = await exportFilm(options);
+      await encoder.log.config!.write!(0, new Uint8Array(4));
+      expect(calls).toEqual(['write']);
+      expect(film.srt).not.toBe('');
+    });
+
+    it('may be 15 minutes long, not 10', () => {
+      expect(longestFilm({ toDisk: true })).toBe(micros(900));
+      expect(longestFilm({ toDisk: false })).toBe(micros(600));
+      expect(longestFilm({ toDisk: true }, '1080p')).toBe(micros(900));
+      expect(longestFilm({ toDisk: true, computer: 'mac' }, '1080p')).toBe(micros(900));
+      // On a Chromebook, 10 until a real one passes there (S1, 29 Dec), then 15 at 720p alone.
+      for (const resolution of ['720p', '1080p'] as const)
+        expect(longestFilm({ toDisk: true, computer: 'chromebook' }, resolution)).toBe(micros(600));
+      // In the Windows app 15, at either size: real ones were made there (31 Dec).
+      for (const resolution of ['720p', '1080p'] as const)
+        expect(longestFilm({ toDisk: true, computer: 'windowsApp' }, resolution)).toBe(micros(900));
+    });
+
+    it('discards the file once, whatever stops it', async () => {
+      await settle();
+      const abort = new AbortController();
+      const stops: Partial<ExportFilmOptions>[] = [
+        // Refused before anything is drawn.
+        { resolution: '4k', limit: micros(200), production: neverEnding() },
+        { signal: abort.signal, onProgress: () => abort.abort() },
+      ];
+      for (const over of stops) {
+        const { file, calls } = place();
+        await expect(exportFilm(setup({ ...over, file }).options)).rejects.toThrow();
+        expect(calls).toEqual(['discard']);
+      }
+    });
+  });
+
   it('stops at the length cap and says so', async () => {
     await settle();
     const { options } = setup({ limit: micros(1) });
@@ -514,6 +609,27 @@ function speaking(): Production {
   };
 }
 
+/** The same, but the penguin says it over and over, for as long as the film lasts. */
+function neverEnding(): Production {
+  const p = speaking();
+  const [type1, ...types] = p.program.types;
+  const [method, ...methods] = type1!.methods;
+  const over: Statement = {
+    id: nodeId('foreverw'),
+    kind: 'while',
+    condition: { id: nodeId('foreverc'), kind: 'boolean', value: true },
+    body: [method!.body.at(-1)!],
+  };
+  const body = [...method!.body.slice(0, -1), over];
+  return {
+    ...p,
+    program: {
+      ...p.program,
+      types: [{ ...type1!, methods: [{ ...method!, body }, ...methods] }, ...types],
+    },
+  };
+}
+
 /** Voices that give each line a steady 0.5 for its time, or nothing for the words in `silent`. */
 function fakeVoices(silent: readonly string[] = []) {
   const prepared: VoicedLine[][] = [];
@@ -527,6 +643,52 @@ function fakeVoices(silent: readonly string[] = []) {
   };
   return { voices, prepared };
 }
+
+describe('exportFilm: what goes missing part-way', () => {
+  const film = exampleProduction();
+  const model = 'film/penguin' as BackstageId;
+  /** A stage that can't find the second scene's penguin from that scene's `from`th load on. */
+  const losing = (from: number): Stage => {
+    const stage = new FakeStage();
+    const load = stage.load.bind(stage);
+    let loads = 0;
+    let gone = false;
+    stage.load = async (setup, options) => {
+      const second = setup === film.scenes[1]!.setup;
+      if (second) loads++;
+      gone = second && loads >= from;
+      await load(setup, options);
+    };
+    stage.missing = () => (gone ? [{ kind: 'model', object: objectId('penguin'), model }] : []);
+    return stage;
+  };
+
+  it('stops the export when a model was there as the film was measured, and isn’t now', async () => {
+    const { options, parts, encoder } = setup({
+      production: film,
+      stage: losing(2),
+      titleCard: false,
+    });
+    const refused = await exportFilm(options).catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(FilmRefused);
+    expect((refused as FilmRefused).reasons).toEqual([
+      'StoryStage can’t find the model for penguin in scene 2 any more, so the export stopped. No video was saved. Open your film, then export it again.',
+    ]);
+    expect(encoder.log.cancelled).toBe(true);
+    // Before the second scene's first picture.
+    const { scenes } = await measureForExport({ ...options, stage: new FakeStage() });
+    const drawn = parts.flatMap((p) => (p.kind === 'film' ? [p.at] : []));
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(Math.max(...drawn)).toBeLessThan(scenes[1]!.start);
+  });
+
+  it('still exports a film whose model was missing all along', async () => {
+    const { options } = setup({ production: film, stage: losing(1) });
+    const { file, ...held } = options;
+    expect(file).toBeUndefined();
+    expect((await exportFilm(held)).mp4.byteLength).toBeGreaterThan(0);
+  });
+});
 
 describe('exportFilm: the speak lines’ sound (spec 08 section 4)', () => {
   it('prepares the voices first, as its own step, then encodes one track at 48 kHz', async () => {

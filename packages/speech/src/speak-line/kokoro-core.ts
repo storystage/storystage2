@@ -7,6 +7,7 @@
  * tested without ONNX Runtime.
  */
 import { Language } from './vendor/headtts/language-en-us.mjs';
+import { owners, possessive, straightApostrophes } from './apostrophes.ts';
 import { rpDictionary, toBritish } from './british.ts';
 import type { Accent } from './presets.ts';
 
@@ -42,6 +43,8 @@ export const BRITISH_WORDS: readonly string[] = [
   'AFTER\tˈɑːftə',
   'BATH\tbˈɑːθ',
   "CAN'T\tkˈɑːnt",
+  "AREN'T\tˈɑːnt",
+  "WEREN'T\twˈɜːnt",
   'CLASS\tklˈɑːs',
   'DANCE\tdˈɑːns',
   'FAST\tfˈɑːst',
@@ -63,11 +66,37 @@ export const BRITISH_WORDS: readonly string[] = [
   'CASTLE\tkˈɑːsəl',
 ];
 
+/** A word of the hand list, and its possessive: the dictionary's "father's" is American. */
+function withPossessive(line: string): string[] {
+  const [word = '', sound = ''] = line.split('\t');
+  return word.includes("'") ? [line] : [line, `${word}'S\t${sound}${possessive(sound)}`];
+}
+
 function phonemiser(lines: Iterable<string>): Language {
   const language = new Language({ trace: false });
   language.dictionary = {};
   for (const line of lines) language.addToDictionary(line);
   return language;
+}
+
+/** A line's phonemes, with its apostrophes as the dictionary has them (`apostrophes.ts`). */
+function say(language: Language, line: string): string {
+  const key = (word: string) => language.normalizeUpper(word).join('');
+  const has = (word: string) => Object.hasOwn(language.dictionary ?? {}, key(word));
+  const text = straightApostrophes(line, has);
+  for (const owner of owners(text)) {
+    const owned = `${owner}'s`;
+    if (has(owned)) continue;
+    // A name the dictionary hasn't got goes by the letter rules, which give the 's an s of its own.
+    const sound = has(owner)
+      ? language.phonemizeWord(key(owner)).join('')
+      : language
+          .phonemizeWord(key(owned))
+          .join('')
+          .replace(/'[^']*$/, '');
+    language.addToDictionary(`${key(owned)}\t${sound}${possessive(sound)}`);
+  }
+  return language.generate(text).phonemes.join('');
 }
 
 export class KokoroCore {
@@ -92,7 +121,7 @@ export class KokoroCore {
     this.#british = phonemiser([
       ...dictionary,
       ...rpDictionary(text.rp),
-      ...(text.british ?? BRITISH_WORDS),
+      ...(text.british ?? BRITISH_WORDS).flatMap(withPossessive),
     ]);
     this.#session = session;
     this.#voice = voice;
@@ -100,9 +129,7 @@ export class KokoroCore {
 
   /** Kokoro's phonemes for `text` in an accent. */
   phonemes(text: string, accent: Accent): string {
-    return accent === 'british'
-      ? toBritish(this.#british.generate(text).phonemes.join(''))
-      : this.#american.generate(text).phonemes.join('');
+    return accent === 'british' ? toBritish(say(this.#british, text)) : say(this.#american, text);
   }
 
   /** The token ids: one per phoneme Kokoro knows. */

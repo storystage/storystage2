@@ -7,6 +7,7 @@
  * the browser version's host keeps it off.
  */
 import { logProblem } from '@storystage/diagnostics';
+import type { FilmDevice } from '@storystage/export';
 import {
   browserHost,
   tauriHost,
@@ -30,6 +31,19 @@ export const inWindowsApp = (
   window: object = globalThis,
   userAgent: string = navigator.userAgent,
 ): boolean => inTauri(window) && /\bWindows NT\b/.test(userAgent);
+
+/**
+ * A Chromebook, a Mac or the Windows app, whose longest film may differ (`longestFilm`; spec 08
+ * section 4).
+ */
+export const whichComputer = (
+  userAgent: string = navigator.userAgent,
+  window: object = globalThis,
+): FilmDevice['computer'] => {
+  if (/\bCrOS\b/.test(userAgent)) return 'chromebook';
+  if (/\bMacintosh\b/.test(userAgent)) return 'mac';
+  return inWindowsApp(window, userAgent) ? 'windowsApp' : undefined;
+};
 
 const loadTauri = async (): Promise<TauriCore> => {
   const core = await import('@tauri-apps/api/core');

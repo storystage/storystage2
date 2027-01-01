@@ -127,6 +127,129 @@ describe('ScreeningPlayer', () => {
     expect(player.state.captions).toEqual([{ text: 'PIP: Oh no, the ice is moving!' }]);
   });
 
+  describe('waits for the first pictures before its clock starts (S6 and S3)', () => {
+    /** The stage's first pictures come when `draw` is called: how often they were waited for. */
+    async function big() {
+      await settle();
+      const waiting: (() => void)[] = [];
+      const h = setup(exampleProduction(), {
+        pictures: () => new Promise<void>((resolve) => waiting.push(resolve)),
+      });
+      const timeline = (await h.player.prepare())!;
+      await h.player.seek(0);
+      const draw = async () => {
+        waiting.at(-1)!();
+        await settle();
+      };
+      return { ...h, timeline, waiting, draw };
+    }
+
+    it('so none of the opening is missed', async () => {
+      const { player, after, waiting, draw } = await big();
+      void player.play();
+      await settle();
+      await after(4000);
+      expect(waiting).toHaveLength(1);
+      // The button already says Pause.
+      expect(player.state).toMatchObject({ playing: false, starting: { voices: null }, time: 0 });
+      await draw();
+      expect(player.state).toMatchObject({ playing: true, starting: null, time: 0 });
+      await after(100);
+      expect(player.state.time).toBe(micros(0.1));
+    });
+
+    it('but not to go on after a Pause, where nothing has moved', async () => {
+      const { player, after, waiting, draw } = await big();
+      void player.play();
+      await settle();
+      await draw();
+      await after(300);
+      player.pause();
+      await player.play();
+      expect(player.state).toMatchObject({ playing: true, time: micros(0.3) });
+      expect(waiting).toHaveLength(1);
+    });
+
+    it('and Pause stops it from starting; the next Play waits again', async () => {
+      const { player, after, waiting, draw } = await big();
+      void player.play();
+      await settle();
+      // Pressed again while it waits, Play does nothing more.
+      void player.play();
+      await settle();
+      expect(waiting).toHaveLength(1);
+      player.pause();
+      expect(player.state).toMatchObject({ playing: false, starting: null });
+      await draw();
+      await after(500);
+      expect(player.state).toMatchObject({ playing: false, starting: null, time: 0 });
+      void player.play();
+      await settle();
+      expect(waiting).toHaveLength(2);
+      expect(player.state.playing).toBe(false);
+      await draw();
+      expect(player.state.playing).toBe(true);
+    });
+
+    it('from the start again, and from a saved place', async () => {
+      const { player, after, waiting, draw, timeline } = await big();
+      void player.play();
+      await settle();
+      await draw();
+      await after(500);
+      player.pause();
+      void player.play(0);
+      await settle();
+      expect(waiting).toHaveLength(2);
+      expect(player.state).toMatchObject({ playing: false, time: 0 });
+      await draw();
+      expect(player.state).toMatchObject({ playing: true, time: 0 });
+      player.pause();
+      void player.playFrom({ scene: timeline.scenes[1]!.scene, variables: {} });
+      await settle();
+      expect(waiting).toHaveLength(3);
+      expect(player.state.playing).toBe(false);
+      await draw();
+      expect(player.state).toMatchObject({ playing: true, time: timeline.scenes[1]!.start });
+    });
+
+    it('of the place it was moved to meanwhile', async () => {
+      const { player, after, waiting, draw, timeline } = await big();
+      void player.play();
+      await settle();
+      const to = timeline.scenes[1]!.start;
+      await player.seek(to);
+      await draw();
+      expect(player.state.playing).toBe(false);
+      expect(waiting).toHaveLength(2);
+      await draw();
+      expect(player.state).toMatchObject({ playing: true, time: to });
+      await after(200);
+      expect(player.state.time).toBe(to + micros(0.2));
+    });
+
+    it('and what’s heard starts with the clock, not before', async () => {
+      await settle();
+      let draw = () => {};
+      const calls: string[] = [];
+      const sounds = new Proxy({} as ScreeningSounds, {
+        get: (_, name) =>
+          name === 'prepare' ? async () => {} : () => void calls.push(String(name)),
+      });
+      const { player } = setup(exampleProduction(), {
+        pictures: () => new Promise<void>((resolve) => (draw = resolve)),
+        sounds: () => sounds,
+      });
+      await player.prepare();
+      void player.play();
+      await settle();
+      expect(calls).not.toContain('play');
+      draw();
+      await settle();
+      expect(calls).toContain('play');
+    });
+  });
+
   it('holds still on Pause, and goes on from there', async () => {
     await settle();
     const { player, after } = setup();
@@ -140,6 +263,75 @@ describe('ScreeningPlayer', () => {
     await player.play();
     await after(100);
     expect(player.state.time).toBe(micros(0.4));
+  });
+
+  /** A player whose worker's messages wait to be let through, and what it was told to hold. */
+  function slow() {
+    const holds: boolean[] = [];
+    const waiting: (() => void)[] = [];
+    let open = true;
+    const w = workers();
+    const made = setup(exampleProduction(), {
+      hold: (on) => holds.push(on),
+      startWorker: () => {
+        const { port, terminate } = w.start();
+        const late: Port<ToRuntime, FromRuntime> = {
+          post: (m) => port.post(m),
+          listen: (hear) => port.listen((m) => (open ? hear(m) : void waiting.push(() => hear(m)))),
+        };
+        return { port: late, terminate };
+      },
+    });
+    return {
+      ...made,
+      holds,
+      shut: () => (open = false),
+      async let() {
+        open = true;
+        for (const hear of waiting.splice(0)) hear();
+        await settle();
+      },
+    };
+  }
+
+  it('draws nothing more while a frame waits for the film’s code, and draws again once it’s there (S6)', async () => {
+    await settle();
+    const { player, after, holds, shut, let: letThrough } = slow();
+    await player.prepare();
+    await player.play();
+    await after(100);
+    holds.length = 0;
+    shut();
+    const late = after(100);
+    // The page asks again on its next pictures: held once.
+    await player.tick();
+    await player.tick();
+    expect(holds).toEqual([true]);
+    await letThrough();
+    await late;
+    expect(holds).toEqual([true, false]);
+    expect(player.state.time).toBe(micros(0.2));
+    // A frame that's there in time holds nothing.
+    await after(100);
+    expect(holds).toEqual([true, false]);
+  });
+
+  it('draws where a jump leads, though a frame was late as the learner paused and jumped', async () => {
+    await settle();
+    const { player, after, holds, shut, let: letThrough } = slow();
+    await player.prepare();
+    await player.play();
+    await after(100);
+    holds.length = 0;
+    shut();
+    void after(100);
+    await player.tick();
+    player.pause();
+    const jump = player.seek(micros(0.5));
+    await letThrough();
+    await jump;
+    expect(holds.filter((on) => on)).toHaveLength(holds.filter((on) => !on).length);
+    expect(holds.at(-1)).toBe(false);
   });
 
   it('plays from a moment in a later scene, loading that scene', async () => {

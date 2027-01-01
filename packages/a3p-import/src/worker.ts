@@ -39,10 +39,14 @@ const loadA3wImport: LoadA3wImport = async () => {
   return { importAlicePlayerWorld, tools: browserImageTools() };
 };
 
-/** The models' and sounds' bytes, handed over rather than copied: each buffer once. */
+/** The models', sounds' and pictures' bytes, handed over rather than copied: each buffer once. */
 function transferable(result: ImportResult): Transferable[] {
   if (!result.ok) return [];
-  const bytes = [...result.modelFiles.values(), ...result.sounds.map((s) => s.bytes)];
+  const bytes = [
+    ...result.modelFiles.values(),
+    ...result.sounds.map((s) => s.bytes),
+    ...result.pictures.flatMap((p) => p.bytes ?? []),
+  ];
   return [...new Set(bytes.map((b) => b.buffer as ArrayBuffer))];
 }
 
