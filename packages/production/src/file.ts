@@ -59,7 +59,7 @@ import {
   checkSceneShape,
   checkStoryboardShape,
 } from './validate.ts';
-import { keptJoints } from './pose.ts';
+import { keptJoints, keptPlaces } from './pose.ts';
 import { keptVoices, voiceNames } from './voices.ts';
 import {
   PICTURE_TYPES,
@@ -583,18 +583,27 @@ function withReadablePlan(
 type ObjectSetup = Scene['setup']['objects'][number];
 
 /**
- * A scene with each set-up object's pose as the format keeps it (spec 03 section 2.2): entries
- * that don't fit are dropped, and so is a pose with nothing left, rather than the file refused.
+ * A scene with each set-up object's pose, and where its joints start, as the format keeps them
+ * (spec 03 section 2.2): entries that don't fit are dropped, and so is either with nothing left,
+ * rather than the file refused.
  */
 function withReadablePoses(scene: Scene, where: string, dropped: string[]): Scene {
-  if (!scene.setup.objects.some((o) => 'joints' in o)) return scene;
+  const has = (o: ObjectSetup) => 'joints' in o || 'jointPlaces' in o;
+  if (!scene.setup.objects.some(has)) return scene;
   const objects = scene.setup.objects.map((object, i): ObjectSetup => {
-    if (!('joints' in object)) return object;
-    const kept = keptJoints(object, `${where}: setup.objects[${i}].joints`);
-    dropped.push(...kept.dropped);
+    if (!has(object)) return object;
+    const at = `${where}: setup.objects[${i}]`;
+    const { joints, dropped: turns } = keptJoints(object, `${at}.joints`);
+    const { places, dropped: moves } = keptPlaces(object, `${at}.jointPlaces`);
+    dropped.push(...turns, ...moves);
     const rest: { -readonly [K in keyof ObjectSetup]?: ObjectSetup[K] } = { ...object };
     delete rest.joints;
-    return kept.joints ? { ...(rest as ObjectSetup), joints: kept.joints } : (rest as ObjectSetup);
+    delete rest.jointPlaces;
+    return {
+      ...(rest as ObjectSetup),
+      ...(joints ? { joints } : {}),
+      ...(places ? { jointPlaces: places } : {}),
+    };
   });
   return { ...scene, setup: { ...scene.setup, objects } };
 }
@@ -691,7 +700,10 @@ function withGoodPictures(
         const why = named.has(id) ? faults.get(id) : 'isn’t in the manifest';
         if (why === undefined) continue;
         delete next[field];
-        if (side === 'front') delete next.pictureLayout;
+        if (side === 'front') {
+          delete next.pictureLayout;
+          delete next.pictureLight;
+        }
         changed = true;
         lost.push({
           scene: scene.id,

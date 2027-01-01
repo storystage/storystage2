@@ -17,6 +17,7 @@ import {
   openFromFolder,
   openFromPicker,
   openProduction,
+  redrawPicture,
   saveCopy,
   usedPictures,
   type FilmKind,
@@ -627,7 +628,10 @@ function StudioApp({
         ? updatedMessage(result.production, result.mayLookDifferent)
         : readOnly;
     if (result.picturesLost?.length) {
-      const lost = lostPicturesMessage(result.production, result.picturesLost, readOnly !== null);
+      const lost = lostPicturesMessage(result.production, result.picturesLost, {
+        readOnly: readOnly !== null,
+        canAdd: host.policy.pictures.add,
+      });
       message = message ? `${message} ${lost}` : lost;
     }
     // An earlier version opened in place of a broken film becomes the film at once: the broken
@@ -795,21 +799,42 @@ function StudioApp({
         ),
       ).catch(() => undefined);
       const { withPoses } = await import('@storystage/a3p-import/poses');
-      const posed = await withPoses(result, (id) => modelFileOf(models.source, id));
+      const posed = await withPoses(
+        result,
+        (id) => modelFileOf(models.source, id),
+        async (file, cls) => (await import('@storystage/stage/standing')).standingTurns(file, cls),
+      );
       if (stopped) return;
       const { addAliceSounds } = await import('@storystage/a3p-import/sounds');
       const added = await addAliceSounds(posed, (b, type) => readSound().measure(b, type));
       if (stopped) return;
+      const { addAlicePictures } = await import('@storystage/a3p-import/pictures');
+      const pictured = await addAlicePictures(
+        { ...added, pictures: result.pictures },
+        redrawPicture,
+        host.policy.pictures.add
+          ? null
+          : settingsFrom(host.policy) === 'school'
+            ? 'school'
+            : 'device',
+        () => stopped,
+      );
+      if (stopped) return;
       // The world's models, drawn on its first frame.
       const { drawFirstFrame } = await import('@storystage/a3p-import/first-frame');
-      const production = await drawFirstFrame(added.production, result.modelFiles, (id) =>
+      const production = await drawFirstFrame(pictured.production, result.modelFiles, (id) =>
         drawingOf(sketchSource, id),
       );
       if (stopped) return;
       const world: AliceWorld = {
         production,
-        files: { audio: new Map(), models: result.modelFiles, sounds: added.files },
-        report: added.report,
+        files: {
+          audio: new Map(),
+          models: result.modelFiles,
+          sounds: added.files,
+          pictures: pictured.files,
+        },
+        report: pictured.report,
         models: result.broughtModels.map((m) => m.name),
       };
       const asks = asksOf(world.production, result.broughtModels, added.files);
@@ -1118,7 +1143,7 @@ function StudioApp({
         />
       )}
       {aliceStep?.kind === 'report' && (
-        <AliceReport {...aliceStep} onClose={() => setAliceStep(null)} />
+        <AliceReport {...aliceStep} picker={host.picker} onClose={() => setAliceStep(null)} />
       )}
       <SketchSourceProvider source={sketchSource}>
         <TalkToType

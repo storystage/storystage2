@@ -278,3 +278,35 @@ test('What’s left when StoryStage is ended part-way is gone once it’s open a
   await expect.poll(parts, { timeout: 30_000 }).toEqual([`.${'0'.repeat(32)}.storystage-part`]);
   expect(readdirSync(folder)).toHaveLength(1);
 });
+
+test('A saved file keeps its own ending, whatever kind it is', async () => {
+  test.setTimeout(240_000);
+  const page = await start();
+  // Offered as the first, typed as the second: Windows ends a name that has no ending it knows.
+  const saves = [
+    ['Class models.storystage-models', 'Class models.storystage-models'],
+    ['Moon walk - Alice report.txt', 'Moon walk - Alice report.txt'],
+    ['Moon walk.fountain', 'Moon walk.fountain'],
+    ['Moon walk.fountain', 'My script'],
+    ['study-logs-2026-12-31-abc.json', 'study-logs-2026-12-31-abc.json'],
+    ['The end.storystage', 'The end.storystage'],
+    ['The end.storystage', 'Untitled'],
+  ] as const;
+  for (const [offered, typed] of saves) {
+    const saving = ask(page, 'picker_save', typed, {
+      'x-storystage-name': encodeURIComponent(offered),
+    });
+    await saveWindow(join(folder, typed));
+    expect(await saving, typed).toBe(null);
+  }
+  expect(readdirSync(folder).sort()).toEqual([
+    'Class models.storystage-models',
+    'Moon walk - Alice report.txt',
+    'Moon walk.fountain',
+    'My script.fountain',
+    'The end.storystage',
+    'Untitled.storystage',
+    'study-logs-2026-12-31-abc.json',
+  ]);
+  expect(readFileSync(join(folder, 'My script.fountain'), 'utf8')).toBe('My script');
+});

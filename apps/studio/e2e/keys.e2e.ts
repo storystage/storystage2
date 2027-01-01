@@ -804,3 +804,111 @@ for (const editor of ['Blocks', 'Tiles'] as const)
     if ((await show.count()) > 0) await show.click();
     await steer();
   });
+
+test('two keys held at once both go on, and each stops as it’s let go (spec 18)', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  // What the film's own code is told of each key.
+  await page.addInitScript(() => {
+    const told: string[] = [];
+    Object.assign(window, { told });
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message: unknown, ...more: never[]) {
+      const { type, event } = message as { type?: string; event?: { kind: string; key: string } };
+      if (type === 'event' && event?.kind.startsWith('key'))
+        told.push(`${event.kind} ${event.key}`);
+      post.call(this, message, ...more);
+    };
+  });
+  const told = () => page.evaluate(() => (window as unknown as { told: string[] }).told.splice(0));
+  const count = (all: string[], what: string) => all.filter((t) => t === what).length;
+
+  // A computer repeats the last key that went down, and no other.
+  let last: string | null = null;
+  const down = async (key: string) => {
+    last = key;
+    await page.keyboard.down(key);
+  };
+  const up = async (key: string) => {
+    if (last === key) last = null;
+    await page.keyboard.up(key);
+  };
+  const hold = async (ms: number) => {
+    for (const until = Date.now() + ms; Date.now() < until;) {
+      if (last) await page.keyboard.down(last);
+      await page.waitForTimeout(40);
+    }
+    return told();
+  };
+
+  const { room, button } = await screeningRoom(page);
+  // From the button, before the picture has the focus: the keys are passed on.
+  await button('Play').click();
+  await expect(button('Pause')).toBeVisible({ timeout: 30_000 });
+  await expect
+    .poll(async () => {
+      await page.keyboard.press('ArrowLeft');
+      return count(await told(), 'key left');
+    })
+    .toBeGreaterThan(0);
+
+  for (const from of ['the button', 'the picture']) {
+    if (from === 'the picture') await page.locator('.sr-canvas canvas').focus();
+    await down('ArrowUp');
+    await hold(600);
+    await down('ArrowLeft');
+    const both = await hold(1_500);
+    expect(count(both, 'key up'), from).toBeGreaterThan(8);
+    expect(count(both, 'key left'), from).toBeGreaterThan(8);
+    await up('ArrowLeft');
+    await told();
+    const one = await hold(800);
+    expect(count(one, 'key up'), from).toBeGreaterThan(4);
+    expect(count(one, 'key left'), from).toBe(0);
+    await up('ArrowUp');
+    expect(count(await told(), 'keyRelease up'), from).toBe(1);
+    expect(await hold(400), from).toEqual([]);
+  }
+
+  // Shift as it's held, so it's let go as a capital.
+  await down('w');
+  await hold(300);
+  await down('Shift');
+  await hold(300);
+  await page.keyboard.up('W');
+  expect(count(await told(), 'keyRelease w')).toBe(1);
+  await up('Shift');
+  await told();
+  expect(await hold(400)).toEqual([]);
+
+  // A question opens and takes the keyboard; both are let go before it's answered.
+  await down('ArrowUp');
+  await hold(300);
+  await down('g');
+  const box = room.getByRole('group', { name: 'Question' });
+  await expect(box.getByText('Open the gate?')).toBeFocused();
+  await told();
+  expect((await hold(400)).filter((t) => t.startsWith('key '))).toEqual([]);
+  await up('g');
+  await up('ArrowUp');
+  await box.getByRole('button', { name: 'Yes' }).click();
+  await expect(room.getByText('It opens.')).toBeVisible();
+  await told();
+  expect(await hold(400)).toEqual([]);
+
+  // Paused with both down, and let go before it plays on.
+  await page.locator('.sr-canvas canvas').focus();
+  await down('ArrowUp');
+  await hold(300);
+  await down('ArrowLeft');
+  await hold(300);
+  await button('Pause').click();
+  await told();
+  expect((await hold(300)).filter((t) => t.startsWith('key '))).toEqual([]);
+  await up('ArrowLeft');
+  await up('ArrowUp');
+  await button('Play').click();
+  await told();
+  expect(await hold(400)).toEqual([]);
+});

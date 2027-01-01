@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use storystage_classes::picked::{
     collect, decode_header, film_parts, film_stem, hand_back, is_plain_name, is_production_name, read, save,
-    save_film, FilmPart, Found,
+    save_film, save_kind, FilmPart, Found,
 };
 use storystage_classes::{Code, FILE_LIMIT};
 
@@ -42,6 +42,23 @@ fn plain_names_are_what_the_studio_gives() {
     assert!(is_production_name("Film.storystage"));
     assert!(!is_production_name(".storystage"));
     assert!(!is_production_name("Film.txt"));
+}
+
+#[test]
+fn a_saved_file_is_offered_as_its_own_kind() {
+    for (name, ending) in [
+        ("The Owl.storystage", "storystage"),
+        ("Class models.storystage-models", "storystage-models"),
+        ("Dr. Who.fountain", "fountain"),
+        ("Moon walk - Alice report.txt", "txt"),
+        ("study-logs-2026-12-31-abc.json", "json"),
+        ("The Owl.STORYSTAGE", "storystage"),
+    ] {
+        assert_eq!(save_kind(name).map(|(_, ending)| ending), Some(ending), "{name}");
+    }
+    for name in ["The Owl", "The Owl.", ".storystage", "Dr. Who", "clip.webm"] {
+        assert_eq!(save_kind(name), None, "{name}");
+    }
 }
 
 #[test]

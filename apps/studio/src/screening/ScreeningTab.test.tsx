@@ -2,8 +2,10 @@ import { basisFor } from '@storystage/check';
 import { browserHost, type HostInterface, type Progress } from '@storystage/host';
 import {
   SOUND_MIX_DEFAULT,
+  addObject,
   exampleProduction,
   withFilmKind,
+  withPicture,
   withSceneMusic,
   withSound,
   type Production,
@@ -30,12 +32,20 @@ import {
 import type { Stage } from '@storystage/stage';
 import { FakeStage } from '@storystage/stage/testing';
 import { filmPlaces } from '@storystage/progress';
-import { STORY_LIBRARY, micros, objectId } from '@storystage/story-api';
+import {
+  IDENTITY,
+  STARTING_SIZE,
+  STORY_LIBRARY,
+  micros,
+  objectId,
+  type BackstageId,
+} from '@storystage/story-api';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { useSyncExternalStore } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NO_LENGTHS, lengthsOf, withLength } from '../lengths/sceneLengths.ts';
+import { FilmPictures } from '../picture/filmPictures.ts';
 import { LosingStage } from '../stage/losing-stage.ts';
 import type { StageMaker } from '../stage/makeStage.ts';
 import { ScreeningPlayer, type ExportJob } from '@storystage/screening';
@@ -137,6 +147,8 @@ function harness(
     saveFilm?: (film: FilmExport) => Promise<void>;
     voices?: FilmVoices;
     saveNow?: () => Promise<boolean>;
+    /** The bytes of the pictures on the film's billboards. */
+    pictures?: FilmPictures;
     sounds?: ScreeningTabProps['sounds'];
     soundOut?: StudioSoundOut;
     decodeSound?: ScreeningTabProps['decodeSound'];
@@ -181,12 +193,10 @@ function harness(
       (listener) => slot.subscribe(listener),
       () => slot.get()?.state ?? null,
     );
-    const opened = useModelSource(
-      host,
-      studio.production,
-      over.files ?? NO_FILES,
-      over.importWorker ? { startWorker: over.importWorker } : {},
-    );
+    const opened = useModelSource(host, studio.production, over.files ?? NO_FILES, {
+      ...(over.importWorker ? { startWorker: over.importWorker } : {}),
+      ...(over.pictures ? { pictures: over.pictures } : {}),
+    });
     const models = over.shelf ? { ...opened, shelf: over.shelf } : opened;
     if (!shown) return null;
     return (
@@ -1492,6 +1502,122 @@ describe('ScreeningTab', () => {
     90_000,
   );
 
+  it('keeps an exported film’s own models, sounds and pictures when another film is opened meanwhile', async () => {
+    const film = everything();
+    const crate = 'class/Prop/crate' as BackstageId;
+    const item = {
+      id: crate,
+      section: 'props',
+      class: 'Prop',
+      displayName: 'Crate',
+      themes: [],
+      files: { model: 'model.glb', thumbnail: 'thumb.webp' },
+      joints: 'prop-only',
+      defaultSize: { height: 1 },
+      budget: { triangles: 12, textureMaxPx: 0 },
+      licence: 'own-work',
+      credit: 'Crate, made by our class',
+      source: { author: 'our class' },
+      origin: 'imported',
+      sketches: [],
+    };
+    const boarded = addObject(
+      film,
+      film.scenes[0]!.id,
+      {
+        model: { standIn: 'Billboard', shape: 'billboard', size: STARTING_SIZE.billboard },
+        class: 'Billboard',
+        name: 'sign',
+        transform: IDENTITY,
+      },
+      'Add sign',
+    );
+    if (!boarded.ok) throw new Error(boarded.refusal.code);
+    const sea = 'picture1';
+    const pictured = withPicture(boarded.step.production, film.scenes[0]!.id, 'sign', 'front', {
+      ...{ id: sea, file: `${sea}.png`, label: 'The sea', bytes: 1, width: 2, height: 1 },
+      ...{ licence: 'own-work', credit: 'Our class' },
+    });
+    if ('code' in pictured) throw new Error(pictured.code);
+    const pictures = new FilmPictures();
+    pictures.reset(new Map([[`pictures/${sea}.png`, new Uint8Array([9])]]));
+    const production = {
+      ...pictured,
+      manifest: {
+        ...pictured.manifest,
+        models: [...film.manifest.models, { folder: 'crate', item }],
+      },
+    } as unknown as Production;
+    let goOn = () => {};
+    const opened = new Promise<void>((resolve) => (goOn = resolve));
+    const voicing = vi.fn(() => opened);
+    /** Whether the export's own stage could find the crate, asked as each scene loads. Others stop. */
+    const found: boolean[] = [];
+    /** What it got for the billboard's picture, each time it loaded the billboard. */
+    const seen: unknown[] = [];
+    let asking = false;
+    let shared: object | undefined;
+    let bytes: Uint8Array | null = new Uint8Array([7]);
+    const decoded: Uint8Array[] = [];
+    const saved: FilmExport[] = [];
+    const { studio, setShown, slot } = harness({
+      production,
+      files: {
+        audio: new Map(),
+        models: new Map([['models/crate/model.glb', new Uint8Array([1])]]),
+      },
+      importWorker: checkingWorker({ checked: ['crate'], refused: [] }),
+      stage: async (_canvas, { models }) => {
+        const stage = new FakeStage();
+        shared ??= models;
+        if (models === shared) return stage as Stage;
+        const load = stage.load.bind(stage);
+        stage.load = async (setup, options) => {
+          if (asking) {
+            found.push(models!.find(crate) !== null);
+            for (const o of setup.objects)
+              if (o.frontPicture) seen.push(await models!.picture?.(o.frontPicture));
+          }
+          await load(setup, options);
+        };
+        return stage as Stage;
+      },
+      voices: { ...SPOKEN, prepare: () => (asking ? voicing() : Promise.resolve()) },
+      pictures,
+      sounds: { bytes: () => bytes },
+      decodeSound: async (b) => {
+        if (asking) decoded.push(b);
+        return { channels: [new Float32Array(48_000)], sampleRate: 48_000 };
+      },
+      saveFilm: async (f) => void saved.push(f),
+    });
+    await screen.findByRole('button', { name: 'Play' }, { timeout: 10_000 });
+    await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Export film' });
+    asking = true;
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Export film' }));
+    await waitFor(() => expect(voicing).toHaveBeenCalled(), { timeout: 20_000 });
+
+    // As the App does: the tab closes, and the last film's sounds and pictures go.
+    const measured = found.length;
+    const looked = seen.length;
+    expect(found).toContain(true);
+    expect(seen).toContainEqual(new Uint8Array([9]));
+    setShown(false);
+    act(() => studio().open(exampleProduction()));
+    bytes = null;
+    pictures.reset(undefined);
+    goOn();
+    await waitFor(() => expect(slot.get()?.state.kind).not.toBe('running'), { timeout: 30_000 });
+    expect(slot.get()?.state.kind).toBe('done');
+    expect(saved).toHaveLength(1);
+    expect(found.length).toBeGreaterThan(measured);
+    expect(found.every(Boolean)).toBe(true);
+    expect(decoded.map((b) => b[0])).toEqual([7]);
+    expect(seen.length).toBeGreaterThan(looked);
+    expect(seen.every((b) => b instanceof Uint8Array && b[0] === 9)).toBe(true);
+  }, 90_000);
+
   it('measures a film that waits again only while nothing else runs it (S1, WP11.8)', async () => {
     let hiddenMade = 0;
     let letThrough = () => {};
@@ -1512,15 +1638,94 @@ describe('ScreeningTab', () => {
         return stage as Stage;
       },
     });
-    await userEvent.click(await screen.findByRole('button', { name: 'Play' }));
+    await screen.findByRole('button', { name: 'Play' });
+    await waitFor(() => expect(hiddenMade).toBe(2), { timeout: 10_000 });
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }));
     letThrough();
     await waitFor(() => expect(again[0]?.calls.some((c) => c.method === 'dispose')).toBe(true));
+    // It came too late to be wanted, so it's let go before it has the film to load.
+    expect(again[0]!.calls.some((c) => c.method === 'load')).toBe(false);
     expect(hiddenMade).toBe(2);
     expect(screen.getByText('Finding out what your film uses…')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Pause' }));
-    expect(await screen.findByText('Door creak by Kenney (CC0)')).toBeTruthy();
+    expect(
+      await screen.findByText('Door creak by Kenney (CC0)', {}, { timeout: 10_000 }),
+    ).toBeTruthy();
     expect(hiddenMade).toBe(3);
-  }, 20_000);
+  }, 30_000);
+
+  it('never measures a film again while its first picture is on its way (S3 and S6)', async () => {
+    let hiddenMade = 0;
+    let drawn = () => {};
+    const first = new Promise<void>((resolve) => (drawn = resolve));
+    harness({
+      production: everything(),
+      voices: SPOKEN,
+      shelf: [DOOR],
+      importWorker: checkingWorker({ checked: ['gran'], refused: [] }),
+      stage: async (_canvas, { hidden }) => {
+        const stage = new FakeStage();
+        if (hidden) hiddenMade++;
+        else {
+          const load = stage.load.bind(stage);
+          stage.load = async (setup, options) => {
+            await first;
+            await load(setup, options);
+          };
+        }
+        return stage as Stage;
+      },
+    });
+    // A big scene: Play is there before the picture is, and it's pressed at once.
+    await screen.findByRole('button', { name: 'Play' });
+    await new Promise((resolve) => setTimeout(resolve, 3_500));
+    expect(hiddenMade).toBe(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+    drawn();
+    await waitFor(() =>
+      expect(screen.getByRole('slider').getAttribute('aria-valuenow')).not.toBe('0'),
+    );
+    expect(hiddenMade).toBe(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(
+      await screen.findByText('Door creak by Kenney (CC0)', {}, { timeout: 10_000 }),
+    ).toBeTruthy();
+    expect(hiddenMade).toBe(2);
+  }, 30_000);
+
+  it('exports the full credits straight after Play and Pause, before they’re listed here (S1)', async () => {
+    const saved: FilmExport[] = [];
+    const parts: FramePart[] = [];
+    harness({
+      production: everything(),
+      voices: SPOKEN,
+      shelf: [DOOR],
+      importWorker: checkingWorker({ checked: ['gran'], refused: [] }),
+      saveFilm: async (film) => void saved.push(film),
+      exportOptions: {
+        ...FAKE_ENCODING,
+        compositor: (size) => {
+          const inner = FAKE_ENCODING.compositor(size);
+          return { frame: (part) => (parts.push(part), inner.frame()) };
+        },
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Play' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Pause' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Export film' });
+    expect(screen.getByText('Finding out what your film uses…')).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Export film' }));
+    await waitFor(() => expect(saved).toHaveLength(1), { timeout: 20_000 });
+    const roll = parts.find((p) => p.kind === 'credits')!;
+    const rolled = roll.kind === 'credits' ? roll.blocks : [];
+    expect(rolled.map((b) => b.heading)).toEqual([
+      'Written by',
+      ...['Cast', 'Music', 'Sound effects', 'Sound', 'Voices'],
+      'Thanks to',
+      null,
+    ]);
+  }, 60_000);
 
   it('undoes and redoes here, with its keys and its buttons (WP11.8)', async () => {
     const { studio } = harness();

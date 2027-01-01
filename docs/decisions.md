@@ -116,6 +116,7 @@ What is settled, and what the owner still has to decide. Settled decisions chang
 | The Mac app | One universal app for Apple silicon and Intel. A test copy goes to the owner's volunteer tester first; the website offers it once Apple has checked it. It isn't in 0.1.2, and holds nothing up ([0106](decisions/0106-mac-app.md)) | 27 Dec 2026 |
 | Watching in VR | A trial on a Quest headset once the bigger release with games is out. If it passes, "Watch in VR" in the headset's browser, then the StoryStage Player on the Meta Store, both in release 2 ([0107](decisions/0107-watching-in-vr.md)) | 29 Dec 2026 |
 | More starters, lists, and locked methods | The Missing Observatory Lens and Spaceship: The Three Trials make nine story starters. Draughts against the computer is the next, then one with several games in it, noughts and crosses among them. A scene can keep a list, in the bigger release. A method can be locked, to read and not change; anybody can lock and unlock one, or press **Make my own copy** ([0108](decisions/0108-more-starters-and-locked-methods.md)) | 30 Dec 2026 |
+| Moved joints and see-through grounds | In a film from Alice, a joint can start out of its usual place and move as the film plays, and the ground is as see-through as it was in Alice. Both go in the bigger release. StoryStage itself still offers joints that only turn ([0109](decisions/0109-moved-joints-and-clear-grounds.md)) | 31 Dec 2026 |
 
 ## Still to decide (owner)
 
