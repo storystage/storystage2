@@ -13,7 +13,15 @@
  * move to on open water.
  */
 import { backstageId } from '@storystage/story-api';
-import { call, count, together, voiced, type ObjectSpec, type StarterSpec } from '../build.ts';
+import {
+  allAlong,
+  call,
+  count,
+  together,
+  voiced,
+  type ObjectSpec,
+  type StarterSpec,
+} from '../build.ts';
 
 const LONGSHIP = backstageId('sketchfab-history/Transport/viking-longship');
 const LOG_BOAT = backstageId('sketchfab-history/Transport/log-boat');
@@ -71,6 +79,9 @@ export const longship: StarterSpec = {
       name: 'sea',
       heading: 'At sea',
       arcPart: 'beginning',
+      // Wind in the sail until the ship lands. Its level is the birdsong's in Granny's Visitor, or a
+      // little under: the recording is quieter than the birds', so it plays at its full volume.
+      background: [{ ...allAlong('freesound/Effect/sails-flapping', 23.034, 1), carriesOn: false }],
       objects: [
         ...coast,
         {
