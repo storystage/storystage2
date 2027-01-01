@@ -736,7 +736,7 @@ In the Tauri desktop apps (`tauriPicker`), the system's dialog is opened by the 
 | Command | Takes | Gives |
 |---|---|---|
 | `picker_kind` | | `native` on desktop, Android and iPad |
-| `picker_save` | The copy as a raw body; its suggested name in `x-storystage-name` | Nothing, or `cancelled` |
+| `picker_save` | A file as a raw body: a copy of a film, a script, a model pack, study logs or an Alice report; its suggested name in `x-storystage-name`. On desktop the window offers that name's own kind of file (`picked::save_kind`), as Windows puts the offered ending on a name whose own it doesn't know | Nothing, or `cancelled` |
 | `picker_save_film` | An exported film's files one after another as a raw body; `mp4:1234,vtt:56,srt:78` in `x-storystage-files`; the name to suggest, already plain, in `x-storystage-name` | Nothing, or `cancelled` |
 | `picker_open` | | One raw reply: the name's length in four bytes (big-endian), the name, then the file |
 | `picker_collect_start` | | A session, once the teacher has picked a folder |

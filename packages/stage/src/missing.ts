@@ -27,7 +27,8 @@ export function inOrder(
       continue;
     }
     const has = jointsOf(o.id);
-    for (const joint of Object.keys(o.joints ?? {}) as JointName[])
+    const named = new Set([...Object.keys(o.joints ?? {}), ...Object.keys(o.jointPlaces ?? {})]);
+    for (const joint of named as Set<JointName>)
       if (!has.includes(joint)) out.push({ kind: 'joint', object: o.id, joint });
   }
   return out;

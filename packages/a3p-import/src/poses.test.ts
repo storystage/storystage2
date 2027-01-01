@@ -1,4 +1,4 @@
-import { backstageId, type Quat } from '@storystage/story-api';
+import { backstageId, type Quat, type Vec3 } from '@storystage/story-api';
 import { describe, expect, it, vi } from 'vitest';
 import type { ImportGap } from './gaps.ts';
 import type { ImportResult } from './import.ts';
@@ -22,10 +22,19 @@ const mul = (a: Quat, b: Quat): Quat => ({
 });
 
 /** A binary glTF with these bones, at rest. */
-function glb(bones: Record<string, Quat | null>, turnedRound = false): Uint8Array {
-  const nodes: object[] = Object.entries(bones).map(([name, q]) =>
-    q ? { name, rotation: [q.x, q.y, q.z, q.w] } : { name },
-  );
+function glb(
+  bones: Record<string, Quat | null>,
+  turnedRound = false,
+  places: Record<string, Vec3> = {},
+): Uint8Array {
+  const nodes: object[] = Object.entries(bones).map(([name, q]) => {
+    const p = places[name];
+    return {
+      name,
+      ...(q ? { rotation: [q.x, q.y, q.z, q.w] } : {}),
+      ...(p ? { translation: [p.x, p.y, p.z] } : {}),
+    };
+  });
   if (turnedRound) nodes.push({ name: 'storystage-face-plus-z' });
   const json = new TextEncoder().encode(JSON.stringify({ asset: { version: '2.0' }, nodes }));
   const bytes = new Uint8Array(20 + json.length);
@@ -40,19 +49,25 @@ function glb(bones: Record<string, Quat | null>, turnedRound = false): Uint8Arra
 const gapOf = (what: string): ImportGap => ({ kind: 'setUp', what, where: 'Scene', why: 'Why.' });
 
 /** An imported scene of these models, each posed. */
-function imported(posed: Record<string, Record<string, Quat>>, model = 'alice/Biped/witch') {
+function imported(
+  posed: Record<string, Record<string, Quat>>,
+  model = 'alice/Biped/witch',
+  places: Record<string, Vec3> = {},
+) {
   const other = gapOf('the fog');
   const poses = Object.entries(posed).map(([object, turns]) => ({
     object,
     turns: new Map(Object.entries(turns)),
-    gap: gapOf(`${object}’s pose`),
+    gap: Object.keys(turns).length > 0 ? gapOf(`${object}’s pose`) : null,
+    places: new Map(Object.entries(places)),
+    moved: gapOf(`${object}’s joints`),
   }));
   const objects = Object.keys(posed).map((id) => ({
     id,
     class: 'Biped',
     model: backstageId(model),
   }));
-  const gaps = [other, ...poses.map((p) => p.gap)];
+  const gaps = [other, ...poses.flatMap((p) => p.gap ?? [])];
   return {
     ok: true,
     poses,
@@ -121,6 +136,34 @@ describe('withPoses', () => {
     // A bone whose turn is nonsense is one that isn't there.
     const nonsense = glb({ NECK: { x: 'a', y: 0, z: 0, w: 1 } as unknown as Quat });
     expect((await withPoses(world, () => Promise.resolve(nonsense))).report).toEqual(world.report);
+  });
+
+  it('says a joint was moved only when it was, and not when the model was made bigger', async () => {
+    const usual = {
+      NECK: { x: 0, y: 0.5, z: 0.1 },
+      HEAD: { x: 0, y: 0.2, z: 0 },
+      JAW: { x: 0, y: 0, z: 0 },
+      TAIL: { x: 0.1, y: 0, z: -1 },
+    };
+    const bones = { NECK: null, HEAD: null, JAW: null, TAIL: null };
+    const said = async (change: (p: Vec3, joint: string) => Vec3, turned = {}, round = false) => {
+      const places = Object.fromEntries(
+        Object.entries(usual).map(([joint, p]) => [joint, change(p, joint)]),
+      );
+      const world = imported({ witch: turned }, 'alice/Biped/witch', places);
+      const file = () => Promise.resolve(glb(bones, round, usual));
+      return (await withPoses(world, file)).report.gaps.map((g) => g.what);
+    };
+    const bigger = ({ x, y, z }: Vec3) => ({ x: x * 1.86, y: y * 1.86, z: z * 1.86 });
+    expect(await said((p) => p)).toEqual(['the fog']);
+    expect(await said(bigger)).toEqual(['the fog']);
+    // One turned round to face the front keeps its joints where Alice has them.
+    expect(await said(bigger, {}, true)).toEqual(['the fog']);
+    const headUp = (p: Vec3, joint: string) =>
+      joint === 'HEAD' ? { ...bigger(p), y: 1 } : bigger(p);
+    expect(await said(headUp)).toEqual(['the fog', 'witch’s joints']);
+    // Its turns come in, and it's still said that one was moved.
+    expect(await said(headUp, { NECK: about('x', 20) })).toEqual(['the fog', 'witch’s joints']);
   });
 
   it('reads one of the world’s own models from the files that came with it', async () => {

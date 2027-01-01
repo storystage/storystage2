@@ -7,7 +7,7 @@
  * handed back to be kept as code (`asCode`). Alice's world turns half a turn about Y on the way
  * in, so its forward (-Z) is StoryStage's (+Z).
  */
-import { jointsOf, skeletonOf } from '@storystage/backstage';
+import { ALICE_CLEAR_GROUNDS, jointsOf, skeletonOf } from '@storystage/backstage';
 import {
   CLASS_MAP,
   COLOR_BYTES,
@@ -277,12 +277,6 @@ const pictureKey = (e: AliceNode): string => {
   return (given?.type === 'ResourceExpression' && textProp(given, 'resource')) || '';
 };
 
-/**
- * Alice writes where every joint is when somebody's size changes, which is nothing to report. A
- * learner who moves joints by hand moves a few.
- */
-const EVERY_JOINT = 10;
-
 /** The object that a part belongs to: `alice` for `this.alice.getHead()`. */
 const partOf = (part: AliceNode): string | null => {
   const whole = nodeProp(part, 'expression');
@@ -447,12 +441,23 @@ function inkHeight(text: string): number {
   return top + (/[gjpqyQ,;()[\]{}|@$_]/.test(text) ? 0.21 : 0);
 }
 
-/** The box 3D text comes in with. Alice's size is its first words' own; without one, it's 1 metre. */
-function textSize(text: string, size: Vec3 | null): Vec3 {
-  const letters = size && size.y > 0 ? size.y / inkHeight(text) : 1;
+/** Alice's letters are 12 high before they're scaled, and start scaled to 1 metre. */
+const ALICE_LETTERS = 12;
+
+/**
+ * The box 3D text comes in with. Alice's size is its first words' own, and its scale is its
+ * letters', whichever it was given last; without either, they're 1 metre.
+ */
+function textSize(text: string, size: Vec3 | null, scale: Vec3 | null): Vec3 {
+  const letters =
+    scale && scale.y > 0
+      ? scale.y * ALICE_LETTERS
+      : size && size.y > 0
+        ? size.y / inkHeight(text)
+        : 1;
   // Only the height counts. The width is about what its words come to.
   return {
-    x: size && size.x > 0 ? size.x : Math.max(1, [...text].length) * 0.55 * letters,
+    x: size && size.x > 0 && !scale ? size.x : Math.max(1, [...text].length) * 0.55 * letters,
     // Alice gives the letters' size, and `StandIn.size` the whole line's.
     y: letters / TEXT_LETTERS,
     z: 0.02 * letters,
@@ -656,13 +661,15 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
   /** The joints turned and moved in Alice's scene editor, by the object that has them. */
   const posed = new Map<
     string,
-    { turned: number; moved: number; unread: number; turns: Map<string, Quat> }
+    { turned: number; unread: number; turns: Map<string, Quat>; places: Map<string, Vec3> }
   >();
   const asCode: AliceNode[] = [];
   const asCodeGaps = new Map<AliceNode, ImportGap>();
   /** The ground's appearance, `null` for a colour or picture of its own; unset with no paint. */
   let groundAppearance: string | null | undefined;
   let groundSeen = true;
+  /** How see-through the ground is made, where it's neither solid nor out of sight. */
+  let groundOpacity: number | null = null;
   /** The scene's sky, lights and fog, by the call that sets each. */
   const sceneCalls = new Map<string, { statement: AliceNode; value: AliceNode | null }[]>();
 
@@ -693,11 +700,18 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     if (poser !== null) {
       const so = posed.get(poser) ?? {
         turned: 0,
-        moved: 0,
         unread: 0,
         turns: new Map<string, Quat>(),
+        places: new Map<string, Vec3>(),
       };
-      so[joint === 'Orientation' ? 'turned' : 'moved']++;
+      if (joint === 'Orientation') so.turned++;
+      const p = joint === 'Position' ? numbersOf(argument(0), 'Position') : null;
+      if (p?.length === 3)
+        so.places.set(jointOf(target!, objects.get(poser)?.field.storyClass), {
+          x: p[0]!,
+          y: p[1]!,
+          z: p[2]!,
+        });
       const q = joint === 'Orientation' ? numbersOf(argument(0), 'Orientation') : null;
       if (q?.length === 4) {
         const [x, y, z, w] = q as [number, number, number, number];
@@ -800,13 +814,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       const opacity = numberOf(argument(0));
       // One made see-through isn't there to look at, so the scene has none.
       if (name === 'setOpacity' && opacity === 0) groundSeen = false;
-      else if (name === 'setOpacity' && opacity !== null && opacity !== 1)
-        gap({
-          kind: 'setUp',
-          what: 'the ground’s opacity',
-          where,
-          why: 'The ground is always solid in StoryStage.',
-        });
+      else if (name === 'setOpacity' && opacity !== null) groundOpacity = opacity;
       continue;
     }
     const side = name === 'setBackPaint' ? 'back' : 'front';
@@ -881,10 +889,29 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     gap(kept);
   }
 
+  // A film can't reach its ground, and the set-up has no place for this.
+  const asked = groundOpacity as number | null;
+  const usual = ALICE_CLEAR_GROUNDS[groundAppearance ?? ''] ?? 1;
+  const none =
+    !groundSeen || (groundAppearance !== undefined && !options.grounds?.[groundAppearance ?? '']);
+  if (asked !== null && !none && Math.abs(asked - usual) > 0.005)
+    gap({
+      kind: 'setUp',
+      what: 'how see-through the ground is',
+      where,
+      why: `Its opacity was ${Math.round(asked * 100)}% in Alice. In StoryStage, this ground’s opacity is always ${Math.round(usual * 100)}%.`,
+    });
+
   const poses: AlicePose[] = [];
-  for (const [name, { turned, moved, unread, turns }] of posed) {
+  for (const [name, { turned, unread, turns, places }] of posed) {
+    const own = objects.get(name)?.own ?? false;
+    const moved: ImportGap = {
+      kind: 'setUp',
+      what: `${words(name)}’s joints`,
+      where,
+      why: 'Some joints were moved in Alice’s scene editor, not only turned. In StoryStage a joint can turn but not move, so those joints are in their usual places.',
+    };
     if (turned > 0) {
-      const own = objects.get(name)?.own ?? false;
       const pose: ImportGap = {
         kind: 'setUp',
         what: `${words(name)}’s pose`,
@@ -894,14 +921,9 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       gap(pose);
       // Its bones are the ones Alice posed only if it's Alice's own model.
       if (own && unread === 0)
-        poses.push({ object: name as SceneObjectSetup['id'], turns, gap: pose });
-    } else if (moved < EVERY_JOINT)
-      gap({
-        kind: 'setUp',
-        what: `${words(name)}’s joints`,
-        where,
-        why: 'Some of them were moved in Alice’s scene editor. In StoryStage a joint turns, but it doesn’t move, so they’re in their usual places.',
-      });
+        poses.push({ object: name as SceneObjectSetup['id'], turns, gap: pose, places, moved });
+    } else if (own && places.size > 0)
+      poses.push({ object: name as SceneObjectSetup['id'], turns, gap: null, places, moved });
   }
 
   // ---- The sky, lights and fog ----
@@ -1022,8 +1044,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       joints.set(name, skeleton ? jointsOf(skeleton).map((j) => j.id) : []);
     }
     if (isText && typeof model !== 'string') {
-      model = { ...model, size: clampSize(textSize(text, s?.size ?? null)) };
-      if (s?.scale) scale = s.scale;
+      model = { ...model, size: clampSize(textSize(text, s?.size ?? null, s?.scale ?? null)) };
     } else if (s?.scale) {
       // A shape has its size before Alice scales it. Anything else goes by its own model's
       // size: Alice's, for Alice's models; ours, for one that takes a Sims 2 model's place; or the

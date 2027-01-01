@@ -344,6 +344,40 @@ describe('setObject and withObject', () => {
     ] as never[])
       expect(withObject(p, s1, 'penguin', { joints })).toMatchObject({ code: 'refused' });
   });
+
+  it('say where joints start, and put turns and places back in one undo step (spec 25)', () => {
+    const nod = { x: 0.2588190451, y: 0, z: 0, w: 0.9659258263 };
+    const up = { x: 0, y: 0.25, z: 0 };
+    const penguinOf = (p: Production) =>
+      p.scenes[0]!.setup.objects.find((o) => o.id === 'penguin')!;
+    const p = exampleProduction();
+    const change = { joints: { head: nod }, jointPlaces: { head: up } } as never;
+    const moved = withObject(p, s1, 'penguin', change) as Production;
+    expect(penguinOf(moved)).toMatchObject({ joints: { head: nod }, jointPlaces: { head: up } });
+    // Another change leaves them, and the whole list is replaced by another.
+    const red = withObject(moved, s1, 'penguin', { paint: 'red' }) as Production;
+    expect(penguinOf(red).jointPlaces).toEqual({ head: up });
+    const neck = withObject(moved, s1, 'penguin', { jointPlaces: { neck: up } } as never);
+    expect(penguinOf(neck as Production).jointPlaces).toEqual({ neck: up });
+    const rested = done(
+      setObject(moved, s1, 'penguin', { joints: {}, jointPlaces: {} }, 'Back to rest'),
+    );
+    expect(rested).toEqual(p);
+    const still = { jointPlaces: { head: { x: 0, y: 0, z: 0 } } } as never;
+    expect(withObject(moved, s1, 'penguin', still)).toEqual(
+      withObject(p, s1, 'penguin', { joints: { head: nod } } as never),
+    );
+    // What opening the file would drop is refused, and nothing changes.
+    for (const [name, places] of [
+      ['penguin', { head: { ...up, y: 11 } }],
+      ['penguin', { 'left arm': up }],
+      ['fox', { head: up }],
+    ] as const)
+      expect(withObject(p, s1, name, { jointPlaces: places } as never)).toMatchObject({
+        code: 'refused',
+      });
+    expect(withObject(p, s1, 'fox', { jointPlaces: {} })).not.toHaveProperty('code');
+  });
 });
 
 describe('3D text and simple shapes (format 1.21.0)', () => {

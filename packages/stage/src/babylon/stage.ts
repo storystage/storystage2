@@ -2387,9 +2387,6 @@ const goesRound = ({ model, frontPicture, pictureLayout }: SceneObjectSetup): bo
   !!frontPicture &&
   !pictureLayout;
 
-/** How a shape's picture is lit. The format's own field is on its way (S4). */
-const pictureLight = (o: SceneObjectSetup) => (o as { pictureLight?: 'scene' }).pictureLight;
-
 /** What a scene is built from: a load that changes nothing here keeps the scene (`loadInPlace`). */
 function placement(setup: SceneSetup): string {
   return JSON.stringify([
@@ -2398,7 +2395,7 @@ function placement(setup: SceneSetup): string {
     setup.backdrop,
     setup.objects.map((o) => [
       ...[o.id, o.model, o.class, typeof o.model !== 'string' && isLight(o)],
-      ...[o.frontPicture, o.backPicture, o.pictureLayout, pictureLight(o)],
+      ...[o.frontPicture, o.backPicture, o.pictureLayout, o.pictureLight],
       // How many times its picture goes round something goes by its size.
       goesRound(o) ? o.transform.scale : null,
     ]),
@@ -2458,8 +2455,9 @@ function castShadows(
   if (casters.length === 0 && !rails) return null;
   if (quality === 'low') return ground ? new SoftPatches(scene, casters, SHADOW) : null;
   const glowing = new Set([...objects.values()].flatMap((o) => (o.glows ? o.view.meshes : [])));
+  const shaded = new Set([...objects.values()].flatMap((o) => o.view.unlitShaded));
   const surfaces = scene.meshes
-    .filter((mesh) => lit(mesh) && !glowing.has(mesh))
+    .filter((mesh) => (lit(mesh) || shaded.has(mesh)) && !glowing.has(mesh))
     .map((mesh) => mesh.material as StandardMaterial);
   return new MappedShadows(scene, casters, new Set(surfaces), SHADOW, rails);
 }
@@ -2467,8 +2465,10 @@ function castShadows(
 /** Copies a timeline's state onto its scene. */
 function showScene(s: Showing): void {
   const state = s.timeline.current();
+  const { fromAbove } = s.timeline.sky();
   for (const [id, view] of s.views) {
     const shown = s.timeline.shown(id);
+    view.lightFrom(fromAbove);
     view.show(state.get(id)!, s.timeline.drawn(id), {
       ...(shown.human ? { human: shown.human } : {}),
       ...(shown.turns ? { turns: shown.turns } : {}),
@@ -2620,7 +2620,7 @@ function place(
         : shape && shape !== 'text'
           ? buildShape(object.id, shape, scene, box, on('front'), {
               layout: object.pictureLayout,
-              light: pictureLight(object),
+              light: object.pictureLight,
               scale: object.transform.scale,
             })
           : buildStandIn(object.id, label, scene, box);

@@ -38,4 +38,14 @@ describe("what a scene couldn't find", () => {
       { kind: 'joint', object: b, joint: wing },
     ]);
   });
+
+  it('names a joint once, whether it was turned, moved or both', () => {
+    const tail = jointName('tail');
+    const by = { x: 0, y: 0.1, z: 0 };
+    const moved = { ...object(b, owl), jointPlaces: { [head]: by, [wing]: by, [tail]: by } };
+    expect(inOrder({ ...setup, objects: [moved] }, [], () => [head])).toEqual([
+      { kind: 'joint', object: b, joint: wing },
+      { kind: 'joint', object: b, joint: tail },
+    ]);
+  });
 });

@@ -5,11 +5,14 @@ import { openProduction, saveProduction } from './file.ts';
 import { SKELETONS, jointFromAlice, jointsOf } from '@storystage/backstage';
 import {
   JOINT_ID,
+  JOINT_PLACE_MAX,
   POSE_JOINTS_MAX,
   POSE_TOLERANCE,
   isJointId,
+  isJointPlace,
   isPoseTurn,
   keptJoints,
+  keptPlaces,
 } from './pose.ts';
 import { FORMAT_VERSION, type Production } from './types.ts';
 
@@ -221,5 +224,112 @@ describe('the pose rules', () => {
     expect(isPoseTurn({ x: 0, y: 0, z: 0, w: 0.998 })).toBe(false);
     expect(isPoseTurn({ x: 0, y: 0, z: 0, w: Infinity })).toBe(false);
     expect(isPoseTurn(Object.assign(Object.create({ w: 1 }), { x: 0, y: 0, z: 0 }))).toBe(false);
+  });
+});
+
+describe('where joints start (format 1.21.0, spec 25 section 2.3)', () => {
+  const placed = (
+    jointPlaces: unknown,
+    name: 'penguin' | 'fox' = 'penguin',
+    more: object = {},
+  ): Production => ({
+    ...p,
+    scenes: p.scenes.map((s) =>
+      s.id !== 's1'
+        ? s
+        : {
+            ...s,
+            setup: {
+              ...s.setup,
+              objects: s.setup.objects.map((o) =>
+                o.id === name ? { ...o, ...more, jointPlaces: jointPlaces as never } : o,
+              ),
+            },
+          },
+    ),
+  });
+  const UP = { x: 0, y: 0.25, z: 0 };
+
+  it('saves them as given and reopens them, beside a pose or without one', () => {
+    const places = { head: UP, plumageCenterTip: { x: -10, y: 10, z: 0.001 } };
+    for (const more of [{}, { joints: { head: NOD } }]) {
+      const film = placed(places, 'penguin', more);
+      const opened = open(saveProduction(film));
+      expect(opened.status).toBe('ok');
+      expect(opened.dropped).toEqual([]);
+      expect(opened.production).toEqual(film);
+    }
+  });
+
+  it('drops what doesn’t fit, with a note, and keeps the rest and the pose', () => {
+    const film = placed(
+      {
+        head: { x: 0, y: 10.01, z: 0 },
+        neck: UP,
+        tail: { x: 0, y: 1 },
+        beak: { ...UP, w: 1 },
+        jaw: { ...UP, x: '1' },
+        'left arm': UP,
+      },
+      'penguin',
+      { joints: { head: NOD } },
+    );
+    const opened = open(saveProduction(film));
+    expect(opened.status).toBe('ok');
+    const penguin = objectIn(opened.production, 'penguin');
+    expect(penguin.jointPlaces).toEqual({ neck: UP });
+    expect(penguin.joints).toEqual({ head: NOD });
+    const at = 'scenes/s1.json: setup.objects[0].jointPlaces';
+    expect([...opened.dropped!].sort()).toEqual([
+      `${at}.beak: dropped: should be { x, y, z }, each from -10 to 10`,
+      `${at}.head: dropped: should be { x, y, z }, each from -10 to 10`,
+      `${at}.jaw: dropped: should be { x, y, z }, each from -10 to 10`,
+      `${at}.left arm: dropped: not a joint name`,
+      `${at}.tail: dropped: should be { x, y, z }, each from -10 to 10`,
+    ]);
+  });
+
+  it('never fails the film: one of any kind opens, with none on a stand-in', () => {
+    for (const bad of ['up', 3, null, [UP], { head: null }, { head: UP.y }]) {
+      const opened = open(saveProduction(placed(bad)));
+      expect(opened.status).toBe('ok');
+      expect(objectIn(opened.production, 'penguin')).not.toHaveProperty('jointPlaces');
+      expect(opened.dropped).toHaveLength(1);
+    }
+    const fox = open(saveProduction(placed({ head: UP }, 'fox')));
+    expect(objectIn(fox.production, 'fox')).not.toHaveProperty('jointPlaces');
+    expect(fox.dropped).toHaveLength(1);
+  });
+
+  it('leaves out a joint that hasn’t moved, and an empty list, without a note', () => {
+    const still = { head: { x: 0, y: -0, z: 0 } };
+    for (const nothing of [{}, still]) {
+      const opened = open(saveProduction(placed(nothing)));
+      expect(opened.dropped).toEqual([]);
+      expect(opened.production).toEqual(p);
+    }
+    const some = open(saveProduction(placed({ ...still, neck: UP })));
+    expect(objectIn(some.production, 'penguin').jointPlaces).toEqual({ neck: UP });
+  });
+
+  it('keeps at most as many as a pose, and none on a class with no joints', () => {
+    const many = Object.fromEntries(
+      Array.from({ length: POSE_JOINTS_MAX + 3 }, (_, i) => [`j${i}`, UP]),
+    );
+    const model = objectIn(p, 'penguin').model;
+    const kept = keptPlaces({ model, class: 'Flyer', jointPlaces: many }, 'places');
+    expect(Object.keys(kept.places!)).toHaveLength(POSE_JOINTS_MAX);
+    expect(kept.dropped).toHaveLength(1);
+    const prop = keptPlaces({ model, class: 'Prop', jointPlaces: { head: UP } }, 'places');
+    expect(prop).toEqual({
+      places: undefined,
+      dropped: ['places: dropped: not posable: a Prop has no joints'],
+    });
+  });
+
+  it('knows a place: three numbers within the limit', () => {
+    expect(isJointPlace({ x: JOINT_PLACE_MAX, y: -JOINT_PLACE_MAX, z: 0 })).toBe(true);
+    for (const n of [NaN, Infinity, -Infinity, 10.5])
+      expect(isJointPlace({ ...UP, x: n })).toBe(false);
   });
 });
