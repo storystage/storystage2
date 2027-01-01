@@ -237,13 +237,14 @@ describe('an object’s colour (07-ux 7.2; the owner, 24 Dec 2026)', () => {
   });
 
   describe('by its code (the owner, 1 Jan 2027)', () => {
-    const box = () => screen.queryByRole<HTMLInputElement>('textbox', { name: 'Colour code' });
+    const box = () =>
+      screen.queryByRole<HTMLInputElement>('textbox', { name: 'Colour code (hex)' });
     const WRONG =
       'That isn’t a colour code. Type # and six characters, using only 0 to 9 and A to F.';
     const open = async () => {
       await userEvent.click(colour()!);
       const all = screen.getAllByRole('option');
-      expect(all.at(-1)!.textContent).toBe('Other colour…');
+      expect(all.at(-1)!.textContent).toBe('Type a colour code…');
       await userEvent.click(all.at(-1)!);
     };
 
@@ -254,7 +255,11 @@ describe('an object’s colour (07-ux 7.2; the owner, 24 Dec 2026)', () => {
       // Nothing changes until it's used.
       expect('paint' in object(first(p))).toBe(false);
       expect(box()!.value).toBe('');
-      await userEvent.type(box()!, '3A7bd5');
+      const named = () => screen.getByRole('status').textContent;
+      await userEvent.type(box()!, '3A7');
+      expect(named()).toBe('');
+      await userEvent.type(box()!, 'bd5');
+      expect(named()).toBe('mixed blue');
       expect('paint' in object(first(p))).toBe(false);
       await userEvent.keyboard('{Enter}');
       expect(object(first(p)).paint).toBe('#3a7bd5');
@@ -281,7 +286,12 @@ describe('an object’s colour (07-ux 7.2; the owner, 24 Dec 2026)', () => {
       const p = exampleProduction();
       const { object } = show(p, first(p));
       await open();
-      await userEvent.type(box()!, '#12345G{Enter}');
+      // An empty box gets the same words, and nothing's said while somebody's still typing.
+      await userEvent.keyboard('{Enter}');
+      expect(screen.getByRole('alert').textContent).toBe(WRONG);
+      await userEvent.type(box()!, '#12345G');
+      expect(screen.getByRole('alert').textContent).toBe('');
+      await userEvent.keyboard('{Enter}');
       expect(screen.getByRole('alert').textContent).toBe(WRONG);
       expect(box()!.getAttribute('aria-invalid')).toBe('true');
       const said = box()!.getAttribute('aria-describedby')!.split(' ');
@@ -406,8 +416,8 @@ describe('a placed light (spec 21 section 5)', () => {
   it('takes any colour by its code', async () => {
     const { studio, object } = show(lit(['point']), 'lamp');
     await userEvent.click(screen.getByRole('button', { name: /Colour/ }));
-    await userEvent.click(screen.getByRole('option', { name: 'Other colour…' }));
-    const box = screen.getByRole('textbox', { name: 'Colour code' });
+    await userEvent.click(screen.getByRole('option', { name: 'Type a colour code…' }));
+    const box = screen.getByRole('textbox', { name: 'Colour code (hex)' });
     await userEvent.clear(box);
     await userEvent.type(box, '#3A7BD5{Enter}');
     expect(object('lamp').light).toEqual({ colour: '#3a7bd5' });

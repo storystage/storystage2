@@ -2,7 +2,7 @@
  * A list of colours with their swatches: a light's own colour (`LightPanel`) and the paint an
  * object starts with (`ObjectsPanel`). The Story API's colours come last, after what the caller
  * puts first: the item's own, and a colour that isn't one of them, as an Alice world can have.
- * After them all, "Other colour…" opens a box for any colour's code (the owner, 1 Jan 2027).
+ * After them all, "Type a colour code…" opens a box for any colour's code (the owner, 1 Jan 2027).
  */
 import { COLOR_BYTES, colorName, colourFromCode, isMixedColour } from '@storystage/story-api';
 import { mixedColourWords, word as storyWord } from '@storystage/story-api/editing';
@@ -46,6 +46,12 @@ export const unnamedColour = (colour: string): ColourChoice => ({
       })
     : words.t('production.light.otherColour'),
 });
+
+/** A `#rrggbb` in words: "red", or "mixed blue". */
+function nameOf(colour: string): string {
+  const name = colorName(colour);
+  return name ? storyWord(`value.Color.${name}`) : mixedColourWords(colour);
+}
 
 /** The last thing on the list: it opens the box, and is never what something has. */
 const OTHER = 'other-colour';
@@ -167,6 +173,8 @@ function ColourCode({
   const [wrong, setWrong] = useState(false);
   const helpId = useId();
   const colour = colourFromCode(typed);
+  // Its name, for a screen reader, in place of the patch. Three characters may be half of six.
+  const seen = colour !== null && typed.trim().length >= 6 ? nameOf(colour) : '';
   const use = () => {
     if (colour === null) setWrong(true);
     else onUse(colorName(colour) ?? colour);
@@ -216,6 +224,9 @@ function ColourCode({
       </div>
       <p id={helpId} className="pr-colour-hint" data-wrong={wrong || undefined}>
         {words.t(wrong ? 'production.colour.wrong' : 'production.colour.help')}
+      </p>
+      <p role="status" className="ss-visually-hidden">
+        {seen}
       </p>
       {/* Said as it's refused: focus may be on the button. */}
       <p role="alert" className="ss-visually-hidden">
