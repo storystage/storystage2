@@ -1181,12 +1181,21 @@ export function buildProgram(
       const sum =
         nodeProp(e, 'expression')?.type === 'TypeExpression' && method?.java?.kind === 'method';
       const called = sum ? `a sum, ${words(method.java.name)}` : what;
+      const ground =
+        method?.java?.kind === 'method' && method.java.declaringClass.endsWith('.SGround');
       const why = part
         ? `${part} this part`
         : sum
           ? 'StoryStage doesn’t have this sum'
-          : 'What it acted on isn’t in StoryStage';
-      gap({ kind: 'block', what: called, why: `${why}, so a note takes its place.` });
+          : ground
+            ? 'In StoryStage a scene’s ground stays the same all through'
+            : 'What it acted on isn’t in StoryStage';
+      // "Its place" could be the ground's.
+      const said =
+        ground && !part
+          ? 'In StoryStage, a scene’s ground stays the same all through. A note takes this block’s place.'
+          : `${why}, so a note takes its place.`;
+      gap({ kind: 'block', what: called, why: said });
       return { note: `In Alice: ${called}. ${why}.` };
     }
     // Alice's markers move, turn and answer questions as objects do. Ours only mark a place.

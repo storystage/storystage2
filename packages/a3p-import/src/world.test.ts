@@ -920,32 +920,39 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
     const moon = constant('SGround$SurfaceAppearance', 'MOON');
     expect(painted(moon).setup.backdrop).toEqual({ ground: 'Ground/Moon' });
     expect(painted(moon, 0)).toMatchObject({ setup: { backdrop: {} }, gaps: [], asCode: [] });
-    // One you can see into is reported, unless it's as that ground always is.
-    expect(painted(moon, 0.3)).toMatchObject({
-      asCode: [],
-      gaps: [
-        {
-          what: 'how see-through the ground is',
-          why: 'Its opacity was 30% in Alice. In StoryStage, this ground’s opacity is always 100%.',
-        },
-      ],
+    // One you can see into is as solid as it was in Alice (spec 25).
+    expect(painted(moon, 0.3)).toMatchObject({ asCode: [], gaps: [] });
+    expect(painted(moon, 0.3).setup.backdrop).toEqual({
+      ground: 'Ground/Moon',
+      groundOpacity: 0.3,
     });
-    const swamp = importSetUp(
-      world(
-        [ground],
-        [
-          call(on(ground), 'SGround', 'setPaint', constant('SGround$SurfaceAppearance', 'SWAMP')),
-          call(on(ground), 'SGround', 'setOpacity', n('DoubleLiteral', { value: 0.7 })),
-        ],
-      ),
-      { grounds: { SWAMP: backstageId('Ground/Swamp') } },
-    );
-    expect(swamp).toMatchObject({ asCode: [], gaps: [] });
+    // Our swamp is see-through already, so it's said only of one that isn't as ours is.
+    const swamp = (...opacities: number[]) =>
+      importSetUp(
+        world(
+          [ground],
+          [
+            call(on(ground), 'SGround', 'setPaint', constant('SGround$SurfaceAppearance', 'SWAMP')),
+            ...opacities.map((value) =>
+              call(on(ground), 'SGround', 'setOpacity', n('DoubleLiteral', { value })),
+            ),
+          ],
+        ),
+        { grounds: { SWAMP: backstageId('Ground/Swamp') } },
+      );
+    expect(swamp(0.7)).toMatchObject({ asCode: [], gaps: [] });
+    expect(swamp(0.7).setup.backdrop).toEqual({ ground: 'Ground/Swamp' });
+    expect(swamp(1).setup.backdrop).toEqual({ ground: 'Ground/Swamp', groundOpacity: 1 });
+    // The last one counts.
+    expect(swamp(0, 0.7).setup.backdrop).toEqual({ ground: 'Ground/Swamp' });
+    expect(swamp(1, 0).setup.backdrop).toEqual({});
     const own = painted(make('Color', 0.1, 0.2, 0.3));
     expect(own.setup.backdrop).toEqual({});
     expect(own.gaps.map((g) => g.what)).toEqual(['the ground’s own colour or picture']);
     // With no ground there's nothing more to say.
-    expect(painted(make('Color', 0.1, 0.2, 0.3), 0.3).gaps).toHaveLength(1);
+    const none = painted(make('Color', 0.1, 0.2, 0.3), 0.3);
+    expect(none.gaps).toHaveLength(1);
+    expect(none.setup.backdrop).toEqual({});
   });
 
   it('scales flat terrain by its width, as it has no height, and never to nothing', () => {

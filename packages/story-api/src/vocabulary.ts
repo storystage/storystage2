@@ -220,8 +220,9 @@ export const STARTING_SIZE: Readonly<Record<StandInShape, Vec3>> = {
   disc: { x: 1, y: 0.01, z: 1 },
   ring: { x: 1, y: 0.25, z: 1 },
   billboard: { x: 1, y: 1, z: 0.01 },
-  // Only how tall its lines are means anything.
-  text: { x: 0.01, y: 1, z: 0.01 },
+  // Its lines are 1 metre tall, and its letters 8% as thick as they are tall (the owner, 31 Dec
+  // 2026): `TEXT_LETTERS` × 0.08. Its width means nothing.
+  text: { x: 0.01, y: 1, z: 0.0625 },
 };
 
 /**
@@ -370,6 +371,11 @@ export interface SceneSetup {
      * out, it's the ground's own. Only beside a `ground`.
      */
     readonly groundOpacity?: number;
+    /**
+     * Whether a camera outside the Room sees into it, as in Alice (format 1.21.0). Left out, its
+     * walls are solid from both sides. Only beside a `ground`, and it means nothing but in the Room.
+     */
+    readonly roomOpen?: boolean;
     readonly sky?: BackstageId;
     readonly lighting?: BackstageId;
     /** 0 (none) to 1 (thick). */

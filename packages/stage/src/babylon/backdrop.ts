@@ -264,6 +264,7 @@ function addGround(
   material.zOffsetUnits = 4;
   floor.material = material;
   floor.isPickable = false;
+  floor.isVisible = ground.opacity > 0;
   if (!room)
     return (grow) => {
       floor.scaling.set(grow, 1, grow);
@@ -274,6 +275,8 @@ function addGround(
   const { width, height, depth } = ROOM;
   addLip(floor, width, depth);
   const paint = plainMaterial('walls', room.walls, scene);
+  // The ceiling and the floor have one side each: the one that's seen from inside.
+  const sideOrientation = room.open ? Mesh.FRONTSIDE : Mesh.DOUBLESIDE;
   const sides = [
     [0, depth / 2, 0],
     [0, -depth / 2, Math.PI],
@@ -281,7 +284,7 @@ function addGround(
     [-width / 2, 0, -Math.PI / 2],
   ] as const;
   for (const [x, z, turn] of sides) {
-    const wall = CreatePlane('wall', { width, height, sideOrientation: Mesh.DOUBLESIDE }, scene);
+    const wall = CreatePlane('wall', { width, height, sideOrientation }, scene);
     wall.position.set(x, height / 2, z);
     wall.rotation.y = turn;
     wall.scaling.x = 1 + (2 * ROOM_LIP) / width;

@@ -23,6 +23,7 @@ import { Scene } from '@babylonjs/core/scene.js';
 import { SCENE_BUDGET, jointsOf, skeletonOf } from '@storystage/backstage';
 import {
   CAMERA,
+  STARTING_SIZE,
   StageError,
   type JointName,
   type Micros,
@@ -41,7 +42,7 @@ import {
   type Vec3,
   shapeOf,
 } from '@storystage/story-api';
-import { resolveBackdropKnown } from '../backdrops.ts';
+import { type Ground, resolveBackdropKnown } from '../backdrops.ts';
 import { drawObjectsWhole } from './draw-order.ts';
 import { drawnFrom } from './drawn-side.ts';
 import { FilmLooks } from './film-looks.ts';
@@ -527,7 +528,10 @@ export class BabylonStage implements EditableStage {
       const viewOf = new Map(
         [...objects.values()].flatMap(({ view }) => view.meshes.map((m) => [m, view] as const)),
       );
-      drawObjectsWhole(scene, (mesh) => viewOf.get(mesh), [...this.views.values()]);
+      const clear = (backdrop.ground?.opacity ?? 1) < 1;
+      const ground = clear ? scene.getMeshByName('ground') : null;
+      drawObjectsWhole(scene, (mesh) => viewOf.get(mesh), [...this.views.values()], ground);
+      if (ground) for (const view of this.views.values()) view.onClearGround();
       // An export always draws every effect in full.
       const drawn = this.offscreen ? 'standard' : this.quality;
       const glowing = [...objects.values()].filter((o) => o.glows).flatMap((o) => o.view.meshes);
@@ -537,9 +541,7 @@ export class BabylonStage implements EditableStage {
       const lamps = timeline.lamps();
       this.lamps = lamps.length ? new SceneLamps(scene, lamps) : null;
       this.shadows =
-        setup.shadows === false
-          ? null
-          : castShadows(scene, objects, drawn, backdrop.ground !== null, rails);
+        setup.shadows === false ? null : castShadows(scene, objects, drawn, backdrop.ground, rails);
       this.rails = rails;
       const acting = new Set(
         setup.objects.filter((o) => ACTORS.includes(o.class)).map((o) => o.id),
@@ -1625,6 +1627,11 @@ export class BabylonStage implements EditableStage {
     return { ...this.timeline.setupJoints(object), ...Object.fromEntries(turns) };
   }
 
+  /** For the Alice import (`standing-turns.ts`); null for a stand-in, or anyone it doesn't pose. */
+  turnsToRest(object: ObjectId): ReadonlyMap<JointName, Quat> | null {
+    return this.views.get(object)?.turnsToRest() ?? null;
+  }
+
   /** The wheel, while looking around: nearer or further. True if the stage used it. */
   wheel(deltaY: number): boolean {
     if (!this.around || !this.scene) return false;
@@ -2448,12 +2455,13 @@ function castShadows(
   scene: Scene,
   objects: ReadonlyMap<ObjectId, PlacedModel>,
   quality: Quality,
-  ground: boolean,
+  ground: Ground | null,
   rails: Still | null,
 ): Shadows | null {
   const casters = castersOf(objects);
   if (casters.length === 0 && !rails) return null;
-  if (quality === 'low') return ground ? new SoftPatches(scene, casters, SHADOW) : null;
+  if (quality === 'low')
+    return ground ? new SoftPatches(scene, casters, SHADOW, ground.left ?? 1) : null;
   const glowing = new Set([...objects.values()].flatMap((o) => (o.glows ? o.view.meshes : [])));
   const shaded = new Set([...objects.values()].flatMap((o) => o.view.unlitShaded));
   const surfaces = scene.meshes
@@ -2614,7 +2622,7 @@ function place(
     // By its class, as 3D text from an Alice world or an older film has no shape.
     const isText = object.class === 'Text';
     const view = isText
-      ? buildWords(object.id, label, scene, box)
+      ? buildWords(object.id, label, scene, box, size || shape ? null : STARTING_SIZE.text.z)
       : shape === 'billboard'
         ? buildBoard(object.id, scene, box, { front: on('front'), back: on('back') })
         : shape && shape !== 'text'

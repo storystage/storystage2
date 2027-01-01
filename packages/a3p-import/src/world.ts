@@ -673,7 +673,6 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
   const asCodeGaps = new Map<AliceNode, ImportGap>();
   /** The ground's appearance, `null` for a colour or picture of its own; unset with no paint. */
   let groundAppearance: string | null | undefined;
-  let groundSeen = true;
   /** How see-through the ground is made, where it's neither solid nor out of sight. */
   let groundOpacity: number | null = null;
   /** The scene's sky, lights and fog, by the call that sets each. */
@@ -818,9 +817,8 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     }
     if (s && onField === groundName && (name === 'setOpacity' || name === 'setVehicle')) {
       const opacity = numberOf(argument(0));
-      // One made see-through isn't there to look at, so the scene has none.
-      if (name === 'setOpacity' && opacity === 0) groundSeen = false;
-      else if (name === 'setOpacity' && opacity !== null) groundOpacity = opacity;
+      if (name === 'setOpacity' && opacity !== null)
+        groundOpacity = Math.min(1, Math.max(0, opacity));
       continue;
     }
     const side = name === 'setBackPaint' ? 'back' : 'front';
@@ -895,19 +893,6 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     gap(kept);
   }
 
-  // A film can't reach its ground, and the set-up has no place for this.
-  const asked = groundOpacity as number | null;
-  const usual = ALICE_CLEAR_GROUNDS[groundAppearance ?? ''] ?? 1;
-  const none =
-    !groundSeen || (groundAppearance !== undefined && !options.grounds?.[groundAppearance ?? '']);
-  if (asked !== null && !none && Math.abs(asked - usual) > 0.005)
-    gap({
-      kind: 'setUp',
-      what: 'how see-through the ground is',
-      where,
-      why: `Its opacity was ${Math.round(asked * 100)}% in Alice. In StoryStage, this ground’s opacity is always ${Math.round(usual * 100)}%.`,
-    });
-
   const poses: AlicePose[] = [];
   for (const [name, { turned, unread, turns, places }] of posed) {
     const own = objects.get(name)?.own ?? false;
@@ -915,7 +900,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       kind: 'setUp',
       what: `${words(name)}’s joints`,
       where,
-      why: 'Some joints were moved in Alice’s scene editor, not only turned. In StoryStage a joint can turn but not move, so those joints are in their usual places.',
+      why: 'Some joints were moved in Alice’s scene editor. StoryStage couldn’t bring that in, so those joints are in their usual places.',
     };
     if (turned > 0) {
       const pose: ImportGap = {
@@ -1135,7 +1120,13 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       why: 'Backstage doesn’t give these models’ sizes yet, so they start at their usual size; their sizes in Alice are kept.',
     });
 
+  // One nobody could see isn't there to look at, so the scene has none.
+  const solid = groundOpacity as number | null;
+  const groundSeen = solid !== 0;
   const ground = groundAppearance ? options.grounds?.[groundAppearance] : undefined;
+  // Said only where it isn't how solid that ground always is.
+  const usual = ALICE_CLEAR_GROUNDS[groundAppearance ?? ''] ?? 1;
+  const ownOpacity = solid !== null && Math.abs(solid - usual) > 0.005 ? solid : null;
   if (groundAppearance !== undefined && !ground && groundSeen)
     gap({
       kind: 'setUp',
@@ -1149,6 +1140,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
   const setup: SceneSetup = {
     backdrop: {
       ...(ground && groundSeen ? { ground } : {}),
+      ...(ground && groundSeen && ownOpacity !== null ? { groundOpacity: ownOpacity } : {}),
       ...(sky ? { sky } : {}),
       ...(lighting ? { lighting } : {}),
       ...(foggy && fog > 0 ? { fog } : {}),
