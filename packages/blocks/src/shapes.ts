@@ -145,14 +145,17 @@ function detailParts(detail: string): Part[] {
   );
 }
 
-/** A Story API call: its target, its words with a slot for each parameter, then its details. */
-export function storyShape(name: string, details: readonly string[] = []): Shape {
+/**
+ * A Story API call: its target, its words with a slot for each parameter, then its details.
+ * `imported`: it's on something only a film from Alice has it on, a joint that moves.
+ */
+export function storyShape(name: string, details: readonly string[] = [], imported = false): Shape {
   const entry = BY_NAME.get(name);
   if (!entry) throw new Error(`No Story API entry called ${name}`);
   const template = STORY[`entry.${entry.on}.${entry.name}`] ?? entry.name;
   const params = new Map(entry.params.map((p) => [p.name, p]));
   const parts: Part[] = [
-    { kind: 'value', input: TARGET, check: targetCheck(name) },
+    { kind: 'value', input: TARGET, check: targetCheck(name, imported) },
     ...partsFrom(template, (param) => {
       const def = params.get(param);
       return { kind: 'value', input: argInput(param), check: def ? inputCheck(def.type) : null };

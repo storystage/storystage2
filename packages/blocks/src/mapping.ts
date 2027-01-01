@@ -30,6 +30,8 @@ import {
   referenceTypeAt,
   word,
 } from '@storystage/story-api/editing';
+import { targetCheck } from './checks.ts';
+import { shapeOf } from './definitions.ts';
 import {
   LISTENER,
   METHOD,
@@ -78,6 +80,8 @@ export interface Extra {
   ai?: AiMark;
   label?: string;
   details?: string[];
+  /** A call on something only a film from Alice has it on: a joint that moves (spec 25, 2.4). */
+  imported?: true;
   method?: string;
   params?: { id: string; name: string }[];
   item?: LoopItem;
@@ -143,6 +147,18 @@ const methodsById = (program: Program) =>
   new Map(program.types.flatMap((t) => t.methods).map((m) => [m.id as string, m]));
 
 // ---- To blocks -------------------------------------------------------------------------------
+
+/**
+ * Whether a call is on something only a film from Alice has it on, a joint that moves. It goes by
+ * the target's own block. A variable's fits anywhere, as its type isn't known here.
+ */
+function onImported(name: string, target: BlockState): boolean {
+  const only = targetCheck(name, true);
+  return (
+    only.length > 0 &&
+    !!shapeOf(target.type, target.extraState).output?.some((t) => only.includes(t))
+  );
+}
 
 /** The saved workspace for one method or listener: its header block, holding its body. */
 export function toBlocks(program: Program, owner: MethodDecl | ListenerDecl): WorkspaceState {
@@ -325,7 +341,11 @@ export function toBlocks(program: Program, owner: MethodDecl | ListenerDecl): Wo
     if (c.callee.kind === 'story') {
       const type =
         role === 'statement' ? storyStatementType(c.callee.name) : storyValueType(c.callee.name);
-      return { ...base(c, type, detailNames.length ? { details: detailNames } : {}), inputs };
+      const extra: Extra = {
+        ...(detailNames.length ? { details: detailNames } : {}),
+        ...(onImported(c.callee.name, inputs[TARGET]!.block) ? { imported: true } : {}),
+      };
+      return { ...base(c, type, extra), inputs };
     }
     const method = methods.get(c.callee.method);
     return {
