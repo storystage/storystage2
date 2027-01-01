@@ -18,27 +18,13 @@
  * - `--check`: lists the pieces not recorded and the recordings not needed, and changes nothing;
  *   it exits 1 if there are any.
  */
-import { spawnSync } from 'node:child_process';
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { chromium } from '@playwright/test';
 import type * as SpeechModule from '@storystage/speech';
-import { createServer } from 'vite';
-import { shippedSpeech } from '../build/speech.ts';
 import type * as Recordings from '../src/learn/recordings.ts';
+import { ROOT, STUDIO, openRecorder, saveMp3, served } from './recorder.ts';
 
-const ROOT = resolve(import.meta.dirname, '../../..');
-const STUDIO = resolve(ROOT, 'apps/studio');
 const LEARN = resolve(ROOT, 'docs/learn');
 const VOICE = resolve(STUDIO, 'src/learn/voice');
 const ACCENTS = ['british', 'american'] as const;
@@ -88,61 +74,13 @@ interface Piece {
 
 const fileOf = (p: Piece) => join(VOICE, p.accent, `${p.key}.mp3`);
 
-/** A 16-bit mono WAV of the samples, for ffmpeg. */
-function wav(samples: Int16Array, rate: number): Buffer {
-  const data = Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength);
-  const head = Buffer.alloc(44);
-  head.write('RIFF', 0);
-  head.writeUInt32LE(36 + data.length, 4);
-  head.write('WAVEfmt ', 8);
-  head.writeUInt32LE(16, 16);
-  head.writeUInt16LE(1, 20);
-  head.writeUInt16LE(1, 22);
-  head.writeUInt32LE(rate, 24);
-  head.writeUInt32LE(rate * 2, 28);
-  head.writeUInt16LE(2, 32);
-  head.writeUInt16LE(16, 34);
-  head.write('data', 36);
-  head.writeUInt32LE(data.length, 40);
-  return Buffer.concat([head, data]);
-}
-
 const RECORDINGS = '/src/learn/recordings.ts';
-const speechPackage = `/@fs/${resolve(ROOT, 'packages/speech/src/index.ts').replaceAll('\\', '/')}`;
+const speechPackage = served('packages/speech/src/index.ts');
 
-const server = await createServer({
-  configFile: join(STUDIO, 'vite.config.ts'),
-  root: STUDIO,
-  ...(args.cache ? { cacheDir: args.cache } : {}),
-  // Kokoro's files from --speech; the studio's own plugin passes on what it hasn't got.
-  plugins: args.speech ? [shippedSpeech(resolve(args.speech))] : [],
-  server: { port: 4199, strictPort: false },
-  logLevel: 'warn',
-});
-await server.listen();
-const browser = await chromium.launch(args.channel ? { channel: args.channel } : {});
+const recorder = await openRecorder(args);
 let exitCode = 0;
 try {
-  const page = await browser.newPage();
-  // A plain page on the server, not the studio: modules are imported from it.
-  const blank = new URL('src/learn/recordings.ts', server.resolvedUrls!.local[0]!).href;
-  await page.goto(blank);
-  /**
-   * Runs `fn` in the page, again if Vite reloads it as it optimises the speech package's
-   * dependencies the first time they're imported.
-   */
-  const inPage = async <A, R>(fn: (arg: A) => Promise<R>, arg: A): Promise<R> => {
-    for (let tries = 1; ; tries++) {
-      try {
-        // Playwright passes the argument across as JSON: plain values only, as here.
-        return (await page.evaluate(fn as (a: unknown) => Promise<unknown>, arg as unknown)) as R;
-      } catch (e) {
-        if (tries >= 4 || !/context was destroyed|navigat/i.test(String(e))) throw e;
-        await page.waitForLoadState('load').catch(() => {});
-        if (page.url() !== blank) await page.goto(blank);
-      }
-    }
-  };
+  const { inPage } = recorder;
   const pieces = await inPage(
     async ({ texts, accents, speech, recordings }) => {
       const m = (await import(speech)) as typeof SpeechModule;
@@ -178,7 +116,6 @@ try {
     if (missing.length || unneeded.length) exitCode = 1;
   } else {
     for (const f of unneeded) rmSync(f);
-    const work = mkdtempSync(join(tmpdir(), 'learn-voice-'));
     let n = 0;
     for (const p of missing) {
       const t0 = Date.now();
@@ -202,46 +139,13 @@ try {
         },
         { piece: p.piece, accent: p.accent, speech: speechPackage, recordings: RECORDINGS },
       );
-      const raw = Buffer.from(made.pcm, 'base64');
-      const input = join(work, 'piece.wav');
-      writeFileSync(
-        input,
-        wav(new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2), made.rate),
-      );
-      mkdirSync(join(VOICE, p.accent), { recursive: true });
-      const ffmpeg = spawnSync(
-        'ffmpeg',
-        [
-          '-y',
-          '-loglevel',
-          'error',
-          '-i',
-          input,
-          '-ac',
-          '1',
-          '-c:a',
-          'libmp3lame',
-          '-b:a',
-          '48k',
-          '-map_metadata',
-          '-1',
-          '-fflags',
-          '+bitexact',
-          '-flags:a',
-          '+bitexact',
-          fileOf(p),
-        ],
-        { stdio: 'inherit' },
-      );
-      if (ffmpeg.status !== 0) throw new Error(`ffmpeg failed for: ${p.piece}`);
+      saveMp3(fileOf(p), made);
       console.log(
         `${++n}/${missing.length} ${p.accent} ${p.key} (${Date.now() - t0} ms): ${p.piece}`,
       );
     }
-    rmSync(work, { recursive: true, force: true });
   }
 } finally {
-  await browser.close();
-  await server.close();
+  await recorder.close();
 }
 process.exit(exitCode);

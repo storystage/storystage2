@@ -13,7 +13,15 @@
  * nearer the back than Red, so the shot of the two stays on the camera's side.
  */
 import { backstageId } from '@storystage/story-api';
-import { call, variable, voiced, when, type ObjectSpec, type StarterSpec } from '../build.ts';
+import {
+  allAlong,
+  call,
+  variable,
+  voiced,
+  when,
+  type ObjectSpec,
+  type StarterSpec,
+} from '../build.ts';
 
 const RED = backstageId('sketchfab/Biped/red-riding-hood');
 const GRANNY = backstageId('sketchfab/Biped/grandmother');
@@ -92,6 +100,8 @@ export const grannysVisitor: StarterSpec = {
       name: 'path',
       heading: 'The forest path',
       arcPart: 'beginning',
+      // Birdsong from the start, before anyone speaks (the owner, 1 Jan 2027).
+      background: [allAlong('freesound/Effect/woodland-by-day', 27.052)],
       objects: [
         ...woods,
         { name: 'red', model: RED, class: 'Biped', at: [3, 0, 2], turn: 180 },
@@ -103,9 +113,9 @@ export const grannysVisitor: StarterSpec = {
         call('wolf', 'walkTo', ['stone'], {}, 'f1-2'),
         call('red', 'turnToFace', ['wolf'], {}, 'f1-2'),
         call('camera', 'frameShot', ['twoShot', 'red, wolf'], {}, 'f1-2'),
-        voiced('wolf', 2, 'f1-2'),
-        voiced('red', 3, 'f1-2'),
-        voiced('wolf', 4, 'f1-3'),
+        voiced('wolf', 'Where are you going, little one?', 'f1-2'),
+        voiced('red', 'To see my Granny. She lives in the cottage.', 'f1-2'),
+        voiced('wolf', 'Then I know a short cut!', 'f1-3'),
         call('wolf', 'turnToFace', ['fir5'], {}, 'f1-3'),
         call('wolf', 'runTo', ['fir5'], {}, 'f1-3'),
       ],
@@ -161,13 +171,13 @@ export const grannysVisitor: StarterSpec = {
         call('wolf', 'walkTo', ['granny'], {}, 'f2-1'),
         call('granny', 'turnToFace', ['wolf'], {}, 'f2-1'),
         call('camera', 'frameShot', ['twoShot', 'wolf, granny'], {}, 'f2-1'),
-        voiced('wolf', 2, 'f2-1'),
+        voiced('wolf', "Hello, Granny! It's me, Red Riding Hood!", 'f2-1'),
         call('granny', 'delay', [1], {}, 'f2-1'),
-        voiced('granny', 3, 'f2-1'),
+        voiced('granny', 'Hmm. What big ears you have, for a little girl.', 'f2-1'),
         call('camera', 'frameShot', ['wide', 'granny, wolf'], {}, 'f2-2'),
         call('red', 'walkTo', ['stone'], {}, 'f2-2'),
         call('red', 'turnToFace', ['granny'], {}, 'f2-2'),
-        voiced('red', 4, 'f2-2'),
+        voiced('red', "Granny! That's not me. It's the wolf!", 'f2-2'),
       ],
       frames: [
         {
@@ -226,10 +236,10 @@ export const grannysVisitor: StarterSpec = {
         when(
           variable('sorry'),
           [
-            voiced('wolf', 2, 'f3-1'),
-            voiced('granny', 3, 'f3-2'),
+            voiced('wolf', "I'm sorry. I'm not bad. I'm just very hungry.", 'f3-1'),
+            voiced('granny', 'Then come in, and have some tea with us!', 'f3-2'),
             call('camera', 'frameShot', ['wide', 'granny, wolf, red'], {}, 'f3-2'),
-            voiced('red', 4, 'f3-2'),
+            voiced('red', 'Hooray! Tea with Granny and the wolf!', 'f3-2'),
           ],
           [
             voiced('granny', 'Out of my garden, you bad wolf!'),

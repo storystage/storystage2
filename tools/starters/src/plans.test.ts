@@ -187,4 +187,8 @@ it.each(SPECS.filter((s) => s.code === 'none').map((s) => [s.id, s] as const))(
 it.runIf(fetched)("has the shelf's own lengths for the sounds the films play", () => {
   const sounds = shipped!.sounds.filter((s) => s.id in SOUNDS);
   expect(Object.fromEntries(sounds.map((s) => [s.id, s.length]))).toEqual(SOUNDS);
+  // A cue made with the wrong length would repeat with a gap, or before its end.
+  const lengths = new Map(shipped!.sounds.map((s) => [s.id, s.length]));
+  const cues = SPECS.flatMap((s) => s.scenes.flatMap((scene) => scene.background ?? []));
+  expect(cues.map((c) => c.to)).toEqual(cues.map((c) => lengths.get(c.sound)));
 });

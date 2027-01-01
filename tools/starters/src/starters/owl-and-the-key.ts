@@ -11,7 +11,7 @@
  * the same in each scene.
  */
 import { backstageId } from '@storystage/story-api';
-import { call, type ObjectSpec, type StarterSpec } from '../build.ts';
+import { call, voiced, type ObjectSpec, type StarterSpec } from '../build.ts';
 
 const OWL = backstageId('vuena/Flyer/owl');
 const CAT = backstageId('vuena/Quadruped/cat');
@@ -81,6 +81,7 @@ export const owlAndTheKey: StarterSpec = {
   arc: { template: 'threePart', parts: ['beginning', 'middle', 'end'] },
   pictureAt: 29.77,
   backdrop: { template: 'northwestForest', ground: 'forestFloor', fog: 0.15 },
+  voices: { owl: 'animal', cat: 'small-animal' },
   scenes: [
     {
       name: 'find',
@@ -108,7 +109,7 @@ export const owlAndTheKey: StarterSpec = {
         call('key', 'place', ['leftOf', 'owl'], { duration: 0.5 }, 'f1-1'),
         call('key', 'setVehicle', ['owl']),
         call('camera', 'frameShot', ['wide', 'owl, key'], {}, 'f1-2'),
-        call('owl', 'say', ['A key! Whose key is this?'], {}, 'f1-2'),
+        voiced('owl', 'A key! Whose key is this?', 'f1-2'),
       ],
       frames: [
         {
@@ -153,7 +154,7 @@ export const owlAndTheKey: StarterSpec = {
         call('cat', 'walkTo', ['tree'], {}, 'f2-1'),
         // Cuts, not moves, between the cat and the owl: a move would sweep across empty ground.
         call('camera', 'frameShot', ['medium', 'cat'], { duration: 0 }, 'f2-2'),
-        call('cat', 'say', ["I've lost my key! I can't get home."], {}, 'f2-2'),
+        voiced('cat', "I've lost my key! I can't get home.", 'f2-2'),
         call('owl', 'turnToFace', ['cat'], {}, 'f2-3'),
         call('camera', 'frameShot', ['medium', 'owl'], { duration: 0 }, 'f2-3'),
         call('owl', 'think', ['Cats scare me. Should I give it back?'], {}, 'f2-3'),
@@ -218,9 +219,9 @@ export const owlAndTheKey: StarterSpec = {
         call('owl', 'turnToFace', ['cat']),
         call('cat', 'turnToFace', ['owl']),
         call('camera', 'frameShot', ['medium', 'owl, cat'], {}, 'f3-1'),
-        call('owl', 'say', ['Is this your key?'], {}, 'f3-1'),
-        call('cat', 'say', ['My key! Thank you, Owl.'], {}, 'f3-2'),
-        call('owl', 'say', ["You're welcome!"], {}, 'f3-2'),
+        voiced('owl', 'Is this your key?', 'f3-1'),
+        voiced('cat', 'My key! Thank you, Owl.', 'f3-2'),
+        voiced('owl', "You're welcome!", 'f3-2'),
         call('this', 'fadeToBlack'),
       ],
       frames: [

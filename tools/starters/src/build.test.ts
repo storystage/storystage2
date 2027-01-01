@@ -162,12 +162,12 @@ describe('readingTime', () => {
     expect(readingTime('I’ve lost my key! I can’t get home.')).toBe(4);
   });
 
-  it('is how long each written say and think lasts in the starters', () => {
+  it('is how long each written line lasts in the starters, said, spoken or thought', () => {
     type Node = { kind?: string; callee?: { name?: string }; args?: Node; details?: Node };
     const calls = (n: unknown, out: Node[] = []): Node[] => {
       if (n && typeof n === 'object') {
         const node = n as Node;
-        if (node.kind === 'call' && ['say', 'think'].includes(node.callee?.name ?? ''))
+        if (node.kind === 'call' && ['say', 'speakLine', 'think'].includes(node.callee?.name ?? ''))
           out.push(node);
         for (const v of Object.values(n)) calls(v, out);
       }

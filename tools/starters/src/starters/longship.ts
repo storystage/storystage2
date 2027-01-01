@@ -13,7 +13,7 @@
  * move to on open water.
  */
 import { backstageId } from '@storystage/story-api';
-import { call, count, together, type ObjectSpec, type StarterSpec } from '../build.ts';
+import { call, count, together, voiced, type ObjectSpec, type StarterSpec } from '../build.ts';
 
 const LONGSHIP = backstageId('sketchfab-history/Transport/viking-longship');
 const LOG_BOAT = backstageId('sketchfab-history/Transport/log-boat');
@@ -65,6 +65,7 @@ export const longship: StarterSpec = {
   arc: { template: 'threePart', parts: ['beginning', 'middle', 'end'] },
   pictureAt: 8,
   backdrop: { template: 'northwestIsland', ground: 'islandOcean', fog: 0.12 },
+  voices: { longship: 'man', logboat: 'woman' },
   scenes: [
     {
       name: 'sea',
@@ -100,7 +101,7 @@ export const longship: StarterSpec = {
       start: [
         call('camera', 'frameShot', ['wide', 'longship'], {}, 'f1-1'),
         count(3, call('longship', 'move', ['forward', 3], { duration: 1.2 }, 'f1-1')),
-        call('longship', 'say', ['Land ahoy! Home at last!'], {}, 'f1-1'),
+        voiced('longship', 'Land ahoy! Home at last!', 'f1-1'),
         // A cut, not a move: the camera goes from the bow to the stern, and would pass through the sail.
         call('camera', 'frameShot', ['follow', 'longship'], { duration: 0 }, 'f1-2'),
         together(
@@ -130,7 +131,7 @@ export const longship: StarterSpec = {
       ],
       script: [
         { text: 'A Viking longship rows home across the sea.' },
-        { character: 'Crew', text: 'Land ahoy! Home at last!', frame: 'f1-1' },
+        { character: 'Crew', by: 'longship', text: 'Land ahoy! Home at last!', frame: 'f1-1' },
         { text: 'The longship turns for the shore. A log boat comes out to meet it.' },
       ],
     },
@@ -160,21 +161,9 @@ export const longship: StarterSpec = {
       ],
       start: [
         call('camera', 'frameShot', ['wide', 'longhouse, longship'], {}, 'f2-1'),
-        call(
-          'longship',
-          'say',
-          ['We sailed west for many days, and we found a new land!'],
-          {},
-          'f2-1',
-        ),
-        call('logboat', 'say', ['A new land? What is it like?'], {}, 'f2-2'),
-        call(
-          'longship',
-          'say',
-          ['Green and wide, with tall trees and rivers full of fish.'],
-          {},
-          'f2-2',
-        ),
+        voiced('longship', 'We sailed west for many days, and we found a new land!', 'f2-1'),
+        voiced('logboat', 'A new land? What is it like?', 'f2-2'),
+        voiced('longship', 'Green and wide, with tall trees and rivers full of fish.', 'f2-2'),
       ],
       frames: [
         {
@@ -202,12 +191,14 @@ export const longship: StarterSpec = {
         { text: 'The longship is pulled up on the beach by the longhouse.' },
         {
           character: 'Crew',
+          by: 'longship',
           text: 'We sailed west for many days, and we found a new land!',
           frame: 'f2-1',
         },
-        { character: 'Fisher', text: 'A new land? What is it like?', frame: 'f2-2' },
+        { character: 'Fisher', by: 'logboat', text: 'A new land? What is it like?', frame: 'f2-2' },
         {
           character: 'Crew',
+          by: 'longship',
           text: 'Green and wide, with tall trees and rivers full of fish.',
           frame: 'f2-2',
         },
@@ -232,13 +223,7 @@ export const longship: StarterSpec = {
       ],
       start: [
         call('camera', 'frameShot', ['medium', 'runestone'], {}, 'f3-1'),
-        call(
-          'longship',
-          'say',
-          ['And we brought this home for the chief: a tortoise brooch.'],
-          {},
-          'f3-1',
-        ),
+        voiced('longship', 'And we brought this home for the chief: a tortoise brooch.', 'f3-1'),
         call('camera', 'frameShot', ['medium', 'brooch'], {}, 'f3-2'),
         call('brooch', 'turn', ['left', 1], { duration: 3 }, 'f3-2'),
         call('this', 'fadeToBlack'),
@@ -262,6 +247,7 @@ export const longship: StarterSpec = {
       script: [
         {
           character: 'Crew',
+          by: 'longship',
           text: 'And we brought this home for the chief: a tortoise brooch.',
           frame: 'f3-1',
         },

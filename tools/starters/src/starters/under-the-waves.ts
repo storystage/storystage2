@@ -9,7 +9,7 @@
  * or so above it. The cast are Backstage's own sizes.
  */
 import { backstageId } from '@storystage/story-api';
-import { call, count, together, type ObjectSpec, type StarterSpec } from '../build.ts';
+import { call, count, together, voiced, type ObjectSpec, type StarterSpec } from '../build.ts';
 
 const NARWHAL = backstageId('sketchfab/Swimmer/narwhal');
 const SHARK = backstageId('sketchfab/Swimmer/shark');
@@ -35,6 +35,7 @@ export const underTheWaves: StarterSpec = {
   arc: { template: 'threePart', parts: ['beginning', 'middle', 'end'] },
   pictureAt: 22.5,
   backdrop: { template: 'seaFloor', ground: 'oceanFloor', fog: 0.15 },
+  voices: { shark: 'small-animal', narwhal: 'animal', whale: 'big-animal', starfish: 'girl' },
   scenes: [
     {
       name: 'lost',
@@ -47,13 +48,13 @@ export const underTheWaves: StarterSpec = {
       ],
       start: [
         call('camera', 'frameShot', ['closeUp', 'shark'], {}, 'f1-1'),
-        call('shark', 'say', ['Where is my kelp forest?'], {}, 'f1-1'),
+        voiced('shark', 'Where is my kelp forest?', 'f1-1'),
         call('narwhal', 'turnToFace', ['shark'], {}, 'f1-2'),
         call('narwhal', 'moveToward', ['shark', 3.7], { duration: 3 }, 'f1-2'),
         call('shark', 'turnToFace', ['narwhal'], {}, 'f1-2'),
         call('camera', 'frameShot', ['twoShot', 'narwhal, shark'], {}, 'f1-2'),
-        call('narwhal', 'say', ["I'm a long way from my icy home too."], {}, 'f1-2'),
-        call('narwhal', 'say', ['Follow me!'], {}, 'f1-2'),
+        voiced('narwhal', "I'm a long way from my icy home too.", 'f1-2'),
+        voiced('narwhal', 'Follow me!', 'f1-2'),
       ],
       frames: [
         {
@@ -102,8 +103,8 @@ export const underTheWaves: StarterSpec = {
           ),
         ),
         call('camera', 'frameShot', ['medium', 'whale'], {}, 'f2-2'),
-        call('whale', 'say', ['Hello, little ones!'], {}, 'f2-2'),
-        call('whale', 'say', ['Kelp forest? Over there, by the starfish.'], {}, 'f2-2'),
+        voiced('whale', 'Hello, little ones!', 'f2-2'),
+        voiced('whale', 'Kelp forest? Over there, by the starfish.', 'f2-2'),
       ],
       frames: [
         {
@@ -147,11 +148,11 @@ export const underTheWaves: StarterSpec = {
         call('shark', 'turnToFace', ['kelp'], {}, 'f3-1'),
         call('shark', 'moveToward', ['kelp', 2], { duration: 2 }, 'f3-1'),
         call('camera', 'frameShot', ['twoShot', 'starfish, shark'], {}, 'f3-1'),
-        call('starfish', 'say', ['Welcome home, little shark!'], {}, 'f3-1'),
+        voiced('starfish', 'Welcome home, little shark!', 'f3-1'),
         call('shark', 'turnToFace', ['narwhal'], {}, 'f3-1'),
-        call('shark', 'say', ['Thank you! Kelp is my home.'], {}, 'f3-1'),
+        voiced('shark', 'Thank you! Kelp is my home.', 'f3-1'),
         call('camera', 'frameShot', ['medium', 'narwhal'], {}, 'f3-2'),
-        call('narwhal', 'say', ['Back to the Arctic ice!'], {}, 'f3-2'),
+        voiced('narwhal', 'Back to the Arctic ice!', 'f3-2'),
         call('narwhal', 'turn', ['left', 0.5], { duration: 1 }, 'f3-2'),
         call('narwhal', 'move', ['forward', 5], { duration: 3 }, 'f3-2'),
         call('this', 'fadeToBlack'),

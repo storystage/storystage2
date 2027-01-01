@@ -27,6 +27,7 @@ import {
   together,
   variable,
   when,
+  voiced,
   type ListenerSpec,
   type ObjectSpec,
   type StarterSpec,
@@ -113,8 +114,8 @@ const choices: readonly ListenerSpec[] = CHOICES.flatMap(
 const innocent = (suspect: string, answer: string, reason: string) => [
   when(
     variable('naming'),
-    [set('naming', false), play('maryam', WRONG), call('maryam', 'say', [reason])],
-    [call(suspect, 'say', [answer])],
+    [set('naming', false), play('maryam', WRONG), voiced('maryam', reason)],
+    [voiced(suspect, answer)],
   ),
 ];
 
@@ -130,6 +131,7 @@ export const missingLens: StarterSpec = {
   filmKind: 'interactive',
   pictureAt: 46.6,
   backdrop: { template: 'sunset', ground: 'grass' },
+  voices: { maryam: 'girl', cat: 'small-animal', parrot: 'small-animal', owl: 'animal' },
   scenes: [
     {
       name: 'gone',
@@ -139,10 +141,10 @@ export const missingLens: StarterSpec = {
       start: [
         call('camera', 'frameShot', ['wide', 'maryam, telescope'], { duration: 0 }, 'f1-1'),
         call('maryam', 'delay', [1.5], {}, 'f1-1'),
-        call('maryam', 'say', ['The lens has gone from my telescope!'], {}, 'f1-1'),
-        call('maryam', 'say', ['And the shooting stars come tonight.'], {}, 'f1-1'),
+        voiced('maryam', 'The lens has gone from my telescope!', 'f1-1'),
+        voiced('maryam', 'And the shooting stars come tonight.', 'f1-1'),
         call('camera', 'frameShot', ['wide', 'parrot, cat, owl'], { duration: 0 }, 'f1-2'),
-        call('maryam', 'say', ['Who was here last night? Cat, Parrot and Owl!'], {}, 'f1-2'),
+        voiced('maryam', 'Who was here last night? Cat, Parrot and Owl!', 'f1-2'),
       ],
       frames: [
         {
@@ -193,16 +195,17 @@ export const missingLens: StarterSpec = {
           name: 'lookAtTelescope',
           body: [
             set('canFly', true),
-            call('maryam', 'say', ['No ladder, and no footprints. Whoever took it can fly.']),
+            voiced('maryam', 'No ladder, and no footprints. Whoever took it can fly.'),
           ],
         },
         {
           name: 'lookAtLantern',
           body: [
             set('seesInTheDark', true),
-            call('maryam', 'say', [
+            voiced(
+              'maryam',
               'The lantern was out last night. Whoever took it can see in the dark.',
-            ]),
+            ),
           ],
         },
         {
@@ -227,7 +230,7 @@ export const missingLens: StarterSpec = {
             when(
               variable('naming'),
               [play('maryam', RIGHT), call('this', 'goToScene', ['found'])],
-              [call('owl', 'say', ['Me? I was flying about all night. Why?'])],
+              [voiced('owl', 'Me? I was flying about all night. Why?')],
             ),
           ],
         },
@@ -241,9 +244,9 @@ export const missingLens: StarterSpec = {
                 both(variable('canFly'), variable('seesInTheDark')),
                 [
                   set('naming', true),
-                  call('maryam', 'say', ['We have both clues. Who has the lens? Choose!']),
+                  voiced('maryam', 'We have both clues. Who has the lens? Choose!'),
                 ],
-                [call('maryam', 'say', ['Not yet! Look at the telescope and the lantern first.'])],
+                [voiced('maryam', 'Not yet! Look at the telescope and the lantern first.')],
               ),
             ),
           ],
@@ -254,8 +257,8 @@ export const missingLens: StarterSpec = {
         // is big enough for a small finger on a tablet.
         // Looking down a little lifts everybody above the captions.
         call('camera', 'turn', ['forward', 0.022], { duration: 0 }, 'f2-1'),
-        call('maryam', 'say', ['Click or tap things for clues, and friends to talk.'], {}, 'f2-1'),
-        call('maryam', 'say', ['Then ring the bell to say who has it!'], {}, 'f2-2'),
+        voiced('maryam', 'Click or tap things for clues, and friends to talk.', 'f2-1'),
+        voiced('maryam', 'Then ring the bell to say who has it!', 'f2-2'),
       ],
       listeners: choices,
       frames: [
@@ -316,10 +319,10 @@ export const missingLens: StarterSpec = {
       ],
       start: [
         call('camera', 'frameShot', ['medium', 'owl'], { duration: 0 }, 'f3-1'),
-        call('owl', 'say', ['It was me. Sorry! I can fly, and I see in the dark.'], {}, 'f3-1'),
-        call('owl', 'say', ['I borrowed the lens to read my bedtime story.'], {}, 'f3-1'),
+        voiced('owl', 'It was me. Sorry! I can fly, and I see in the dark.', 'f3-1'),
+        voiced('owl', 'I borrowed the lens to read my bedtime story.', 'f3-1'),
         call('camera', 'frameShot', ['wide', 'telescope, cat'], { duration: 0 }, 'f3-2'),
-        call('maryam', 'say', ['Thank you, Owl. Next time, just ask!'], {}, 'f3-2'),
+        voiced('maryam', 'Thank you, Owl. Next time, just ask!', 'f3-2'),
         together(
           call(
             'star',
@@ -328,7 +331,7 @@ export const missingLens: StarterSpec = {
             { duration: 4, animationStyle: 'beginAndEndAbruptly' },
             'f3-2',
           ),
-          call('maryam', 'say', ['Look! A shooting star!'], {}, 'f3-2'),
+          voiced('maryam', 'Look! A shooting star!', 'f3-2'),
         ),
         call('this', 'fadeToBlack', [], {}, 'f3-2'),
       ],
