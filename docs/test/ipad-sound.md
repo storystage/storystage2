@@ -13,7 +13,7 @@ The launch on 18 Dec is iPad only (decision 0080), so the iPad's run comes befor
 
 | # | Do | Expect | Note | ✓ |
 |---|---|---|---|---|
-| 1 | The Film menu › **New film** › **Granny’s Visitor**. In the Production stage, tap **Rehearse**. | Each line is spoken in a voice, with its caption. | Seconds from tapping Rehearse to the first line heard. | |
+| 1 | The Film menu › **New film or experience** › **Granny’s Visitor** (its characters speak from 0.2.0; in 0.1.4, where the menu says **New film**, use a film with “speak line” blocks). In the Production stage, tap **Rehearse**. | Each line is spoken in a voice, with its caption. | Seconds from tapping Rehearse to the first line heard. | |
 | 2 | Switch **Code or Sound** to **Sound**. Tap **Add music…**, find **Vltava** on the shelf, and add it. Tap **Rehearse**. | The music plays with the scene, lower while a line is spoken and back up after. The page doesn't reload. | How late the music starts, in seconds (Vltava is the shelf's longest piece, nearly 13 minutes, so this is the slowest it gets). Any stutter. | |
 | 3 | Tap **Rehearse** again straight away. | The music starts with the scene this time, as it's already decoded. | Whether it's prompt. | |
 | 4 | Open the **Screening room** and play the rough cut. | The same voices and music as in Rehearse. | | |

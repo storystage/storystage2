@@ -42,12 +42,12 @@ const plan = (text: string) => {
 describe('the real schedule', () => {
   const s = schedule(plan(real));
 
-  it('gives the workplan dates: release candidate week 18.5, pilot ends week 24.5, trails done week 42.5', () => {
+  it('gives the workplan dates: release candidate week 18.5, pilot ends week 44.2', () => {
     expect(s.rc).toBe(18.5);
-    expect(s.pilotEnd).toBe(24.5);
-    // WP25 (M14), in the AR and trails lane, ends the whole plan (13 Dec 2026). It moved from
-    // week 37.5 on 27 Dec 2026, as the releases now follow each other (0105).
-    expect(s.end).toBe(42.5);
+    expect(s.pilotEnd).toBe(44.2);
+    // The pilot ends the whole plan since 2 Jan 2027, when the owner let it run to the end of
+    // June, beside the upgrades (WP19, 25.7 weeks).
+    expect(s.end).toBe(44.2);
   });
 
   it('has the critical path in workplan section 5a', () => {
@@ -76,6 +76,8 @@ describe('the real schedule', () => {
       'APPS',
       'M13',
       'M14',
+      'R03',
+      'R10',
       'GAMES',
       'R11',
       'R12',
@@ -274,7 +276,7 @@ describe('rendering', () => {
   it('cites each section’s items and what they wait for', () => {
     const s = schedule(plan(real));
     expect(blocks(s)['docs/WORKPLAN.md']!.wp11).toBe(
-      '\n**Schedule items** (`tools/plan/schedule.yaml`): WP11a after WP1; WP11b after WP8, WP11a, WP12b; WP11c after WP10b, WP11b; WP11s after WP3c, WP8; WP11m after WP11s, WP11b, WP6; WP11d after WP11b, WP8; WP11e after WP11b, WP8; WP11f after WP11b, WP15w; WP11g after WP11f, UPDATE1; WP11h after WP4e, UPDATE1.\n',
+      '\n**Schedule items** (`tools/plan/schedule.yaml`): WP11a after WP1; WP11b after WP8, WP11a, WP12b; WP11c after WP10b, WP11b; WP11s after WP3c, WP8; WP11m after WP11s, WP11b, WP6; WP11d after WP11b, WP8; WP11e after WP11b, WP8; WP11f after WP11b, WP15w; WP11g after WP11f, UPDATE1; WP11h after WP4e, UPDATE1; WP11o after UPDATE1; WP11p after GAMES.\n',
     );
   });
 });

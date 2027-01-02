@@ -11,7 +11,7 @@
    - **tracks:** a line that trains, rides and cameras can follow;
    - **controls:** an on-screen joystick and buttons, and gamepads, through the same events as the keyboard.
 2. **Building starts once the pilot has started,** for release 1.1. Until then there is only a spec and a plan. It must not delay the release candidate, the store apps or the pilot.
-3. **Solid objects, driving, flying and physics aren't adopted.** The owner decides on them after the pilot.
+3. **Solid objects, driving, flying and physics aren't adopted.** The owner decides on them after the pilot. (Changed on 2 Jan 2027: they go in 0.3, [0111](0111-0-3-and-1-0.md).)
 4. **A short trial of tilt steering** runs once the on-screen controls work, on an iPad, an iPhone and an Android phone. Tilt is never the only way to play, and its readings are used live, never stored or sent.
 
 ## Why
