@@ -64,7 +64,7 @@ const WALKS: Readonly<Record<string, readonly number[]>> = {
   'owl-and-the-key lost': [7, 4, 5],
   'grannys-visitor path': [4, 12, 7],
   'grannys-visitor door': [16, 11],
-  'who-took-the-apple suspects': [7, 5, 6, 4],
+  'who-took-the-apple suspects': [7, 5, 6, 5],
   'splashdown moon': [6, 5, 8, 5],
   'three-little-pigs farm': [3, 7, 7],
   'three-little-pigs wood': [6, 4],

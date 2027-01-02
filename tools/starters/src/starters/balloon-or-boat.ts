@@ -56,11 +56,11 @@ const island: ObjectSpec = {
 };
 
 /** Rabbit's answer to the viewer's choice, then the scene it leads to. */
-const chosen = (words: string, scene: string): readonly Code[] => [
-  voiced('rabbit', words),
+const chosen = (words: string, scene: string, seconds?: number): readonly Code[] => [
+  voiced('rabbit', words, undefined, seconds),
   call('this', 'goToScene', [scene]),
 ];
-const byBalloon = chosen('The balloon! Up we go!', 'sky');
+const byBalloon = chosen("The balloon! Let's fly!", 'sky', 2.5);
 const byBoat = chosen('The boat! All aboard!', 'sea');
 
 const clicked = (object: string, body: readonly Code[]): ListenerSpec => ({
@@ -261,7 +261,7 @@ export const balloonOrBoat: StarterSpec = {
         call('whale', 'move', ['up', 8.6], { duration: 1.5 }, 'f3-2'),
         call('camera', 'frameShot', ['twoShot', 'whale, rabbit'], { duration: 0 }, 'f3-2'),
         voiced('whale', 'Hello! Follow me to the island.', 'f3-2'),
-        voiced('rabbit', 'Thank you, Whale!', 'f3-2'),
+        voiced('rabbit', "Whale, you're the best!", 'f3-2'),
       ],
       frames: [
         {
@@ -289,7 +289,7 @@ export const balloonOrBoat: StarterSpec = {
         { text: 'Rabbit sails over the sea in the boat.' },
         { character: 'Rabbit', text: 'What a lovely breeze!', frame: 'f3-1' },
         { character: 'Whale', text: 'Hello! Follow me to the island.', frame: 'f3-2' },
-        { character: 'Rabbit', text: 'Thank you, Whale!', frame: 'f3-2' },
+        { character: 'Rabbit', text: "Whale, you're the best!", frame: 'f3-2' },
       ],
     },
     {
