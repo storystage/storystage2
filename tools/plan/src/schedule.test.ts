@@ -76,6 +76,7 @@ describe('the real schedule', () => {
       'APPS',
       'M13',
       'M14',
+      'BUBBLES',
       'GAMES',
       'R11',
       'R12',
@@ -274,7 +275,7 @@ describe('rendering', () => {
   it('cites each section’s items and what they wait for', () => {
     const s = schedule(plan(real));
     expect(blocks(s)['docs/WORKPLAN.md']!.wp11).toBe(
-      '\n**Schedule items** (`tools/plan/schedule.yaml`): WP11a after WP1; WP11b after WP8, WP11a, WP12b; WP11c after WP10b, WP11b; WP11s after WP3c, WP8; WP11m after WP11s, WP11b, WP6; WP11d after WP11b, WP8; WP11e after WP11b, WP8; WP11f after WP11b, WP15w; WP11g after WP11f, UPDATE1; WP11h after WP4e, UPDATE1.\n',
+      '\n**Schedule items** (`tools/plan/schedule.yaml`): WP11a after WP1; WP11b after WP8, WP11a, WP12b; WP11c after WP10b, WP11b; WP11s after WP3c, WP8; WP11m after WP11s, WP11b, WP6; WP11d after WP11b, WP8; WP11e after WP11b, WP8; WP11f after WP11b, WP15w; WP11g after WP11f, UPDATE1; WP11h after WP4e, UPDATE1; WP11o after UPDATE1; WP11p after GAMES.\n',
     );
   });
 });

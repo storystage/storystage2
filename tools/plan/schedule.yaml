@@ -20,7 +20,7 @@ week0: 2026-10-19
 
 # The date the actual dates below were last brought up to date. The forecast in workplan 5a
 # starts from it (WP1.12).
-as_of: 2026-12-30
+as_of: 2027-01-01
 
 # Lanes for strands that start only after the release candidate; their slack is measured to the
 # end of the whole plan rather than the end of the pilot.
@@ -63,6 +63,7 @@ bases:
   watching in VR: S1's first guesses (29 Dec 2026) for decision 0107, a trial of three films in a headset's browser with its report, then a VR mode on the shared player, then packaging the Player for the Meta Store; nothing has been tried on a headset yet, and the trial also needs one to borrow or buy.
   Alice test of 30 Dec: "The lanes' own figures (30 Dec 2026) in working hours, for what the owner asked for or chose that day: S6's test with many real Alice worlds and the import's mends, S3's five to eight hours for 3D text, simple shapes and billboards with S4's two fields, S2's two hours for held arrows and clicks, and S5's Settings in tabs, built the same day. WP10h is S1's first guess, not yet checked with S5. Rounded up for reviews."
   games so far: "S1's change (30 Dec 2026) to the leads' estimates of 25 Dec, from how long the rest of WP27 took: film variables, saved progress, tracks, questions and lists were guessed at one to three weeks each and took one to three days each. What's left is the joystick in the menus, a real gamepad, the Prompter's paid test and D's pages."
+  before and after 0.2: "S1's figures (1 Jan 2027). What the owner asked for between 30 Dec and 1 Jan, and the mends the tests found, took the lanes two days; the real dates are in. The checks before 0.2.0 are the days agreed for 4 to 7 January. The release after it is S1's first guess, not yet checked with the lanes: speech bubbles first, with drawings for the owner before any code."
   release plan of 27 Dec: S1's first guesses (27 Dec 2026) for the work decision 0105 names, in the sessions' own working time plus reviews, from how long the same leads took over things of a similar size on 23 to 27 Dec. WP4e, WP11h and WP13d are S3's, S2's and S7's own figures (in WP4e, S4 puts the moving parts on Alice's props at an hour or two); the others aren't yet checked with their leads.
 
 items:
@@ -83,6 +84,7 @@ items:
     basis: first plan
     after: []
     started: 2026-10-21
+    finished: 2027-01-01
   - id: WP1g
     label: 'Classroom ground truth: TR1 lessons, school IT managers (1.11)'
     lane: Spikes
@@ -317,6 +319,8 @@ items:
     weeks: 0.3
     basis: markers resource
     after: [WP7k]
+    started: 2026-12-28
+    finished: 2026-12-28
   - id: WP16n
     label: 'Two more story starters: a mystery and three trials (16.14)'
     lane: Curriculum and legal
@@ -534,6 +538,7 @@ items:
     basis: Alice test of 30 Dec
     after: [UPDATE1]
     started: 2026-12-30
+    finished: 2026-12-30
   - id: WP10h
     label: '3D text and 3D shapes in Backstage, for interactive films (10.15)'
     lane: Interface
@@ -541,6 +546,8 @@ items:
     weeks: 0.25
     basis: Alice test of 30 Dec
     after: [WP5e]
+    started: 2026-12-30
+    finished: 2026-12-31
   - id: WP12d
     label: 'Settings in seven tabs (12.7)'
     lane: Interface
@@ -549,6 +556,7 @@ items:
     basis: Alice test of 30 Dec
     after: [UPDATE1]
     started: 2026-12-30
+    finished: 2026-12-30
   - id: WP8g
     label: 'A film whose record is damaged is still listed, with its earlier versions (8.6)'
     lane: Games and rides
@@ -807,6 +815,7 @@ items:
     basis: long 4K films
     after: [WP11f, UPDATE1]
     started: 2026-12-26
+    finished: 2027-01-01
   - id: WP11h
     label: 'The check spots characters overlapping, and sound effects (11.12, 11.13)'
     lane: Screening room
@@ -1189,13 +1198,14 @@ items:
     started: 2026-12-28
     finished: 2026-12-30
   - id: WP4e
-    label: 'Joints turn the right way, hands and wings stay put, animals’ feet, skylines (4.12 to 4.14, 5.10, 5.11)'
+    label: 'Joints turn the right way, hands and wings stay put, animals’ feet (4.12, 4.13, 5.10)'
     lane: Games and rides
     who: C
     weeks: 1
     basis: release plan of 27 Dec
     after: [UPDATE1]
     started: 2026-12-27
+    finished: 2026-12-30
   - id: WP27t
     label: Drawing a track in the scene view (27.3)
     lane: Games and rides
@@ -1249,6 +1259,7 @@ items:
     basis: games so far
     after: [UPDATE1, WP10e]
     started: 2026-12-28
+    finished: 2026-12-31
   - id: WP27e
     label: Tilt steering trial (27.5)
     lane: Games and rides
@@ -1282,6 +1293,7 @@ items:
     basis: games so far
     after: [WP27w, WP27a]
     started: 2026-12-29
+    finished: 2026-12-30
   - id: WP27y
     label: 'A list that a scene remembers, in Blocks and Tiles (27.9)'
     lane: Games and rides
@@ -1306,6 +1318,7 @@ items:
     weeks: 0.25
     basis: games so far
     after: [WP27t, WP27v, WP27c, WP27d, WP27f, WP27x]
+    started: 2027-01-01
   - id: WP3t
     label: 'A Saturn V for Spaceship, and boards and pieces for the games (3.14)'
     lane: Games and rides
@@ -1313,6 +1326,7 @@ items:
     weeks: 0.4
     basis: more starters
     after: [UPDATE1]
+    started: 2026-12-30
   - id: WP7w
     label: 'Methods that can be locked, with Make my own copy (7.24)'
     lane: Games and rides
@@ -1334,8 +1348,101 @@ items:
     weeks: 1.5
     basis: more starters
     after: [GAMES, WP27y, WP3t]
+  - id: WP5f
+    label: 'iPads and iPhones draw with WebGL 2, and make 720p films (5.13)'
+    lane: Games and rides
+    who: C+U
+    weeks: 0.2
+    basis: before and after 0.2
+    after: [UPDATE1]
+    started: 2027-01-01
+    finished: 2027-01-01
+  - id: WP9g
+    label: 'Films from Alice look and move as they did in Alice (9.10, 0109)'
+    lane: Games and rides
+    who: C+U
+    weeks: 0.4
+    basis: before and after 0.2
+    after: [UPDATE1]
+    started: 2026-12-30
+    finished: 2027-01-01
+  - id: WP10i
+    label: 'Pictures on billboards and shapes, and any colour by its code (10.16)'
+    lane: Games and rides
+    who: C
+    weeks: 0.3
+    basis: before and after 0.2
+    after: [WP5e]
+    started: 2026-12-30
+    finished: 2027-01-01
+  - id: WP11o
+    label: 'Long games, big worlds and hidden exports keep going (11.15)'
+    lane: Games and rides
+    who: C
+    weeks: 0.3
+    basis: before and after 0.2
+    after: [UPDATE1]
+    started: 2026-12-30
+    finished: 2027-01-01
+  - id: WP16r
+    label: 'The nine starters speak, with quiet background sounds (16.17)'
+    lane: Games and rides
+    who: C+U
+    weeks: 0.1
+    basis: before and after 0.2
+    after: [WP16n]
+    started: 2027-01-01
+  - id: WP18c
+    label: 'Checks for 0.2.0: the paid Prompter run, 19 films compared, the frozen day (18.6)'
+    lane: Games and rides
+    who: C+U
+    weeks: 0.95
+    basis: before and after 0.2
+    after: [WP5f, WP9g, WP10i, WP11o, WP27d, WP27x]
+  - id: WP5g
+    label: 'Speech bubbles for say and think, drawings first (5.14)'
+    lane: Games and rides
+    who: C+U
+    weeks: 1
+    basis: before and after 0.2
+    after: [GAMES]
+  - id: WP4f
+    label: 'Arms that point, a better walk, and parts that move on props (4.14, 4.16, 4.17)'
+    lane: Games and rides
+    who: C+U
+    weeks: 1
+    basis: before and after 0.2
+    after: [GAMES]
+  - id: WP5h
+    label: 'Waves on open water, skylines, and one WebGPU device for all stages (5.11, 5.15)'
+    lane: Games and rides
+    who: C
+    weeks: 0.5
+    basis: before and after 0.2
+    after: [GAMES]
+  - id: WP7x
+    label: 'Friendly names everywhere, and new blocks from the Alice test (4.18, 7.25)'
+    lane: Games and rides
+    who: C+U
+    weeks: 0.5
+    basis: before and after 0.2
+    after: [GAMES]
+  - id: WP11p
+    label: 'Big scenes get ready before Play (11.16)'
+    lane: Games and rides
+    who: C
+    weeks: 0.5
+    basis: before and after 0.2
+    after: [GAMES]
+  - id: BUBBLES
+    label: 'The release after 0.2.0: speech bubbles first'
+    lane: Games and rides
+    who: —
+    weeks: 0
+    basis: before and after 0.2
+    after: [GAMES, WP5g, WP4f, WP5h, WP7x, WP11p]
   - id: GAMES
-    label: 'The bigger release, with games and rides (0105)'
+    label: 'The bigger release, 0.2.0, with games and rides (0105): Thursday 7 January 2027'
     lane: Games and rides
     who: —
     weeks: 0
@@ -1360,6 +1467,12 @@ items:
         WP5e,
         WP10h,
         WP12d,
+        WP5f,
+        WP9g,
+        WP10i,
+        WP11o,
+        WP16r,
+        WP18c,
       ]
   - id: R11
     label: 'Release 1.1: the Microsoft Store, the iPad app and AR (0105)'
@@ -1383,22 +1496,23 @@ sessions:
     brief: S1-platform-quality.md
     area: Platform and quality
     first_release: [WP0, WP1, WP18a, WP11a, WP23a, WP14b, WP18b, WP23e, WP16d]
-    later: [WP21s, WP21, WP22b, WP23f, WP25a, WP23g, WP25e]
+    later: [WP18c, WP21s, WP21, WP22b, WP23f, WP25a, WP23g, WP25e]
   S2:
     brief: S2-language-runtime-screening.md
     area: Language, runtime and Screening room
     first_release: [WP2, WP8f, WP6, WP11b, WP11c, WP11m, WP11d, WP11e, WP11f]
-    later: [WP11g, WP27b, WP27f, WP11h, WP20]
+    later: [WP11g, WP27b, WP27f, WP11h, WP11o, WP11p, WP20]
   S3:
     brief: S3-stage-story-api.md
     area: Stage and Story API procedures
     first_release: [WP5a, WP4b, WP5b, WP4c, WP5d, WP16f]
-    later: [WP26b, WP26c, WP26d, WP26e, WP4e, WP7g, WP27a, WP5e, WP23b, WP23d]
+    later:
+      [WP26b, WP26c, WP26d, WP26e, WP4e, WP7g, WP27a, WP5e, WP5f, WP5g, WP4f, WP5h, WP23b, WP23d]
   S4:
     brief: S4-backstage-productions.md
     area: Backstage and Productions
     first_release: [WP3a, WP10s, WP3b, WP3c, WP8, WP3i, WP11s, WP16h]
-    later: [WP26a, WP16n, WP3t, WP16p, WP16q, WP22a]
+    later: [WP26a, WP16n, WP16r, WP3t, WP16p, WP16q, WP22a]
   S5:
     brief: S5-studio-interface.md
     area: Studio interface
@@ -1420,12 +1534,12 @@ sessions:
         WP10e,
         WP10f,
       ]
-    later: [WP27t, WP27v, WP27d, WP12d, WP10h, WP23c, WP25b]
+    later: [WP27t, WP27v, WP27d, WP12d, WP10h, WP10i, WP7x, WP23c, WP25b]
   S6:
     brief: S6-story-api-spec-tiles-import.md
     area: Story API spec, Tile editor and Alice import
     first_release: [WP4a, WP4d, WP7c, WP9a, WP9b, WP7t]
-    later: [WP9e, WP9f, WP7i, WP27w, WP27y, WP27x, WP7w, WP25c]
+    later: [WP9e, WP9f, WP9g, WP7i, WP27w, WP27y, WP27x, WP7w, WP25c]
   S7:
     brief: S7-prompter-speech.md
     area: Prompter and speech

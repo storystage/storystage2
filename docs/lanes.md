@@ -7,6 +7,8 @@ Each session keeps its own section current. Newest entries first. One line each.
 - In review:
   - 26 Dec (#1416; 0092, 1.9, spec 11 section 3.2): **Babylon Native and Babylon React Native studied** (the owner asked, 26 Dec). Neither is used for the apps, which are web pages throughout. Babylon Native is the fallback for drawing AR scenes, only if spike 1.9 finds that the see-through web view lets the scene swim, and the owner decides before it's tried. **S8**, for the Android side.
 - Merged:
+  - 1 Jan (this PR; 1.1, 5.13 to 5.15, 9.10, 10.16, 11.15, 16.17, 18.6, 4.16 to 4.18, 7.25, 11.16): **the plan has what the owner chose from 30 December to 1 January, and the real dates.** The bigger release is **0.2.0, on Thursday 7 January 2027,** with the checks of 4 to 6 January as their own item. **Speech bubbles are first in the release after it,** drawings before code (the owner). Skylines (5.11) move there too, as nothing of them is built. Everything new for 0.2.0 is on main but the seven starter lines recorded again (#1827).
+  - 1 Jan ([devices.md](spikes/devices.md); 1.1): **the reference iPad is chosen and measured,** a 9th generation (A2602, 3 GB). On WebGPU it lost its graphics at the tenth new stage, and on WebGL 2 it passed everything, so iPads use WebGL 2 (**S3**) and make 720p films (**S2**).
   - 30 Dec (this PR; 9.9, 5.12, 10.15, 12.7, 15.11): **what the owner asked for or chose on 30 December is in the plan,** all for the bigger release: a test with many real Alice worlds; 3D text's words, simple shapes and plain billboards on the stage; 3D text and 3D shapes in Backstage, in interactive films only; Settings in seven tabs; a held arrow key at 2.5 metres a second; and each object answering its own clicks. Only the app's half of smaller Windows updates (15.11) is in it. The real dates of what has finished are in, S5's among them, and what's left of WP27 is estimated from how long the rest took.
   - 29 Dec (this PR; 0107, 22.10–22.12): **watching in a VR headset is in the plan** (the owner): a trial on a Quest once the bigger release is out, then "Watch in VR" and the StoryStage Player on the Meta Store, in release 2. The browser version of 0.1.4 went live the same evening.
   - 29 Dec (#1644; 10.14, 24.8, 5.11): **"Choose another model" goes in the bigger release,** as long as it doesn't hold up the games (the owner). S5 builds it. The school settings card has its line in the plan too.
@@ -123,13 +125,43 @@ Each session keeps its own section current. Newest entries first. One line each.
 - Blocked on:
   - Owner: the reference iPad, not yet chosen (#6), for its M1 device runs of 1.2, 1.3, 1.4, 1.5 and 1.8 (steps: `docs/test/M1-device-checklist.md`), and for spike 1.9.
   - S4: the Alice converter (WP3b) for the Alice half of spike 1.2.
-- Next: spike 1.9 (AR) on the reference iPad, once it's chosen (0042). WP18b: the gate tests' fixmes as each lane's work lands (M2's drop where the pointer is, M4's cast from frames, M5's Prompter levels, story coach and Spoken steps, M6's signed installs, M7's Prompter route and study logs). M8 to M11 after the release candidate. The Chromebook's M1 and performance runs as the owner sends results. Lip sync (14.4) is after the first release. Spike 1.3 has its go (owner, 8 Nov). After the launch, The Owl and the Key’s frame 2.3 re-staged so the leaves don’t hide the owl’s face (agreed with D, 4 Dec; D told if the code learners see changes). Until then S1 keeps CI healthy and the schedule current.
+- Next: spike 1.9 (AR) on the reference iPad, chosen on 1 Jan 2027 (0042). WP18b: the gate tests' fixmes as each lane's work lands (M2's drop where the pointer is, M4's cast from frames, M5's Prompter levels, story coach and Spoken steps, M6's signed installs, M7's Prompter route and study logs). M8 to M11 after the release candidate. The Chromebook's M1 and performance runs as the owner sends results. Lip sync (14.4) is after the first release. Spike 1.3 has its go (owner, 8 Nov). After the launch, The Owl and the Key’s frame 2.3 re-staged so the leaves don’t hide the owl’s face (agreed with D, 4 Dec; D told if the code learners see changes). Until then S1 keeps CI healthy and the schedule current.
 
 ## S2 Language, runtime and Screening room
 
 - In review:
   - 26 Dec (this PR; WP6; S4's find): **a walk straight after an instant move takes the right time** (spec 18 section 1). The runtime asked the stage how long the walk takes before telling it of the move, so the walker shot off or crawled. Every other question a change can affect had it too (distance, "is colliding with", size, colour and so on), asked within about a tenth of a second of the change. With S4's retimed Three Little Pigs (110.8 s). For the first update (S1). For D's "what's new": a few films may run longer or shorter, and an "if" straight after an instant move may now go the other way.
   - 25 Dec (this PR; 11.2; S1's decision on S2's figures): **Compare asks before it moves the film, and opens no second stage** (spec 08 section 3). Where the film hasn't got to a frame's end, as when the tab opens, **Show this frame's still** takes the still's place: it stops the film, moves it there and draws the still. The hidden stage from #1379 is gone, as The Longship took a quarter to two-fifths more memory with it; now it uses what it did before #1376. **One peak not explained:** a single run reached 2,766 MB (page and graphics together, Edge on S2's PC), against 1,926 to 2,158 in the runs compared. It opened the film, stopped at ten places five seconds apart, pressing the button at the first, then made 14 quick stops, where the peak came. Only one stage was open; graphics memory had gone from about 1,100 to 1,950 MB, and stayed high through the automatic check after. To watch on the Chromebook (4 GB), which plays The Longship before the release. In a scene a click has changed, the still says its time. **S5:** `ScreeningTab.tsx`. **D:** the button's words, the pictures of frame 1.1, film 4 and the guide.
+- **On main since 28 December, each merged by the owner** (the list made by S1 on 1 Jan 2027 from GitHub; the newest first):
+  - 1 Jan (#1823): On an iPad or iPhone, Export film makes 720p films only, and says that a computer can make 1080p (the owner, 1 Jan).
+  - 1 Jan (#1792): A film's second measuring, for its credits, waits until its first picture is there and it has been at rest for 3 seconds, and Play lets it go at once (S3 and S6, 31 Dec).
+  - 1 Jan (#1793): The Screening room's clock waits for a scene's first pictures, up to 20 seconds, so a big film keeps its opening (S6 and S3, 31 Dec).
+  - 31 Dec (#1762): A keyboard lets go of the joystick as the browser's menu opens.
+  - 31 Dec (#1755): The Screening room says after 20 seconds that a film can take a while to get ready.
+  - 31 Dec (#1758): A game that asks the stage in a loop keeps up with its clock on a slow picture, in the Screening room and Rehearse (found by S6).
+  - 31 Dec (#1754): Two keys held at once both go on; one key held is still the computer's own.
+  - 31 Dec (#1751): A scene of hundreds of objects gets ready and plays faster: the stage no longer asks about pairs too far apart to touch, nor goes through the whole scene for each part's shadow.
+  - 31 Dec (#1736): The end credits list the pictures a film shows, and a film with a picture nobody is sure of can't be shared outside school.
+  - 31 Dec (#1735): The automatic check waits while a film plays, so it no longer holds up the picture.
+  - 30 Dec (#1713): Each object answers its own clicks, so clicking the fox works while the penguin is still answering.
+  - 30 Dec (#1728): A game that never ends is ready to play in seconds (27).
+  - 30 Dec (#1711): A held arrow moves things steadily, at 2.5 metres a second (27).
+  - 30 Dec (#1719): Switches on the joystick (27.4).
+  - 30 Dec (#1684): A fault in the stage ends the film, instead of leaving the screen waiting for ever.
+  - 30 Dec (#1677): Runtime: a film from a newer StoryStage plays as far as it can.
+  - 30 Dec (#1659): Lists a scene remembers: the runtime, playback and the check (27.9).
+  - 30 Dec (#1642): The runtime's half of the joystick (27.4).
+  - 29 Dec (#1592): Questions to the viewer, chance, and a score: how they play (27.6, 27.8, 27.1).
+  - 29 Dec (#1572): Film variables: in the program, and carried from scene to scene (27.1).
+  - 29 Dec (#1612): The build tests remove their temporary folders.
+  - 29 Dec (#1576): A scene waiting for something to be moved says so (7.19).
+  - 29 Dec (#1587): The play sound block's volume, fades and trim are heard (11.13).
+  - 28 Dec (#1575): The runtime plays what the viewer moves and drops (7.19).
+  - 28 Dec (#1585): Background sounds and "Stop here" are heard in Rehearse, the Screening room and the export (11.13).
+  - 28 Dec (#1601): The screen stays on while a film exports (11.11).
+  - 28 Dec (#1556): The program keeps the mark "made with AI" (S2's part of #1430).
+  - 28 Dec (#1512): Export film says beforehand if the film will be silent, and saves one with no captions by itself (11.4).
+  - 28 Dec (#1510): Curly apostrophes in the check's, Screening room's, export's and speech's messages.
 - Merged:
   - 28 Dec (#1518, merged by the owner; 11.11): **an export mixes the film's sound a second at a time,** a step towards films of 15 minutes.
   - 28 Dec (#1517, merged by the owner; 11.1): **Play in the Screening room shows its press at once,** while the film gets ready.
@@ -220,6 +252,51 @@ Each session keeps its own section current. Newest entries first. One line each.
 
 - In review:
   - 26 Dec (the owner's request; **S4** reviews; waits for S1 to open main) **The asset kit makes films and interactive stories** (`tools/asset-kit`, 0.4.0). Two new skills take a Fountain script through a storyboard, which the writer must approve, and then the production: blocks for the characters, camera, light, effects, music and voices, each scene marked as made with AI. Both stages give a review page with a comment box under each frame, and a StoryStage file. It can make a video through StoryStage's own Export film (AAC sound), and checks the sound. It knows Story API 0.19.0 and Backstage 2.5.0. It fetches models from one commit of `backstage-assets`, so **a model withdrawn from Backstage needs a new version of the kit too**, as an old kit can still fetch it (S4). It leaves out the two models whose makers tagged them "noai" (`NO_AI` in `src/film/catalogue.ts`): Red Riding Hood and the penguin. Making a film goes online for StoryStage's own files, so the privacy notice and the DPIA change with it. **D:** those words, and the Resources button, when the owner publishes it.
+- **On main since 28 December, each merged by the owner** (the list made by S1 on 1 Jan 2027 from GitHub; the newest first):
+  - 1 Jan (#1825): Safari on a Mac and the Mac app draw with WebGL 2, as a precaution (5.6).
+  - 1 Jan (#1824): The stage's test page has "Twenty visits" (5.6).
+  - 1 Jan (#1815): IPads draw with WebGL 2 (5.6).
+  - 1 Jan (#1817): A stage made just after a loss waits for WebGL to come back (5.6).
+  - 1 Jan (#1814): The device page has five runs for the iPad's lost graphics (5.6).
+  - 1 Jan (#1807): Joints of swapped people go by Alice's axes (spec 25, section 2.5).
+  - 1 Jan (#1767): A move follows its own turn, as in Alice (the owner's choice), in every film.
+  - 1 Jan (#1795): Solid 3D letters, 8% as thick as they're tall.
+  - 1 Jan (#1790): The Room seen into from outside.
+  - 1 Jan (#1789): Alice people's hips turn only their legs, everywhere.
+  - 1 Jan (#1784): The stage's half of poses from Alice.
+  - 1 Jan (#1783): See-through grounds, the stage's half (decision 0109).
+  - 31 Dec (#1780): 25 B, the stage: a joint can start out of its usual place.
+  - 31 Dec (#1772): Spec 03: a shadow can darken a shape's picture.
+  - 31 Dec (#1769): Shadows fall on pictures on simple shapes (the owner's choice), and pictures lit by the scene keep their colours by day.
+  - 31 Dec (#1759): Things inside a part-faded object are seen through it (found by S6).
+  - 31 Dec (#1756): A click goes through walls that aren't drawn from the camera's side, and lands right at any drawing size.
+  - 31 Dec (#1763): Simple shapes show their pictures, as bright as the file or lit by the scene; the option waits for S4's `pictureLight`.
+  - 31 Dec (#1739): Billboards show their pictures, and an empty one shows a cross.
+  - 31 Dec (#1742): A set-up whose riders go round in a circle never freezes the stage.
+  - 31 Dec (#1737): A long game doesn't slow down, and riding on what you hold doesn't freeze it.
+  - 31 Dec (#1706): "Point at" on a joint aims it, and the stage says how a joint is drawn (#1488).
+  - 30 Dec (#1718): 3D text, shapes and billboards are drawn as themselves.
+  - 30 Dec (#1721): Test: the joystick is let go when a device's graphics go (27.4).
+  - 30 Dec (#1714): A key held as the focus leaves the picture is let go.
+  - 30 Dec (#1669): Says when a device's graphics have gone, and shows the picture again.
+  - 30 Dec (#1696): A click before the first scene has loaded does nothing.
+  - 30 Dec (#1691): A finger's tap is over nothing, even if a frame comes in the middle of it (spec 23).
+  - 30 Dec (#1680): The stage steers with the joystick (27.4).
+  - 30 Dec (#1670): A long railway no longer softens everybody's shadow (26.3, 27.3).
+  - 30 Dec (#1646): Go along a track: the block, the rails and the scene view (27.3).
+  - 30 Dec (#1653): Loading a scene takes far less graphics memory on WebGPU.
+  - 29 Dec (#1639): A film with a lot of music no longer unpacks all of it at once.
+  - 29 Dec (#1638): Stage: scenes that have gone let go of their models.
+  - 29 Dec (#1637): Stage: a model's pictures that are never drawn aren't loaded.
+  - 28 Dec (#1531): Joints turn the right way on everybody, and blocks aimed at a joint go to where it is (raises the format).
+  - 28 Dec (#1607): The stage loads a film's own models from their bytes, with no address.
+  - 28 Dec (#1567): Spec 24: clear gaps between sleepers, and S6's answers.
+  - 28 Dec (#1566): Stage: people walk through an open door.
+  - 28 Dec (#1561): A track's curve, and going along it (27.3, first piece).
+  - 28 Dec (#1552): Spec 24: a draft design for tracks (27.3).
+  - 28 Dec (#1550): Done after a pause still drops what the viewer moved (7.19).
+  - 28 Dec (#1486): People sit on top of the seat, with their feet on the ground.
+  - 28 Dec (#1521): Curly apostrophes in the stage's messages.
 - Merged:
   - 28 Dec (#1509, merged by the owner; 4.13): **hands stop at the other person, and two people who reach for each other hug.** Somebody holding something reaches with their free hand.
   - 28 Dec (#1507, merged by the owner; 7.23): **a marker can be chosen and moved wherever it shows,** even behind an object.
@@ -362,6 +439,35 @@ Each session keeps its own section current. Newest entries first. One line each.
 ## S4 Backstage and Productions
 
 - In review (this PR, 27 Dec; 16.12; the owner's find in 0.1.1, for **S1**): **Rabbit fits in the balloon's basket** in The Balloon or the Boat?. The balloon is a quarter bigger (0.45) and Rabbit a little smaller (1.7) in every scene. The basket is narrow and deep, so Rabbit rears up on its back paws to look over the side: a rabbit that stood flat and fitted would be hidden. In the boat, Rabbit's paws are on the seat; before, they were 10 cm above it. New film's picture is new. No block, line or length changes. The other starters have no rider that shows.
+- **On main since 28 December, each merged by the owner** (the list made by S1 on 1 Jan 2027 from GitHub; the newest first):
+  - 1 Jan (#1819): Background sounds in the starters, and `clicks.test.ts` (`tools/starters`).
+  - 1 Jan (#1813): The starters speak (`tools/starters`, `apps/studio/scripts/starter-voice.ts`, `apps/studio/src/speech/recorded/`).
+  - 1 Jan (#1806): Splashdown: the astronaut walks on the Moon.
+  - 1 Jan (#1805): Spec 03 section 2.2: an object's joint blocks can go by Alice's axes.
+  - 1 Jan (#1802): 16.9: The Gate's traveller walks.
+  - 1 Jan (#1786): A film can say that its Room is seen into from outside.
+  - 31 Dec (#1776): A film can say where a joint starts.
+  - 31 Dec (#1773): A film can say how solid a scene's ground is.
+  - 31 Dec (#1760): A shape's picture can be dim at night, for one shape at a time.
+  - 31 Dec (#1746): A shape's picture from Alice says it lies as in Alice.
+  - 31 Dec (#1732): A simple shape can hold one picture, for Alice's worlds.
+  - 30 Dec (#1729): Pictures that can't be added: clearer messages, and a code for each.
+  - 30 Dec (#1716): Pictures on billboards: how a film holds them.
+  - 30 Dec (#1708): 3D text and shapes in a scene's cast, for Backstage (after #1701).
+  - 30 Dec (#1701): The film holds 3D text's words, simple shapes and billboards (for S3 and S6).
+  - 30 Dec (#1676): Format changelogs: what the versions already out can't play.
+  - 30 Dec (#1673): The Balloon or the Boat?: each arrow key answers once a press (16.12).
+  - 30 Dec (#1661): Two more story starters: a mystery and three trials (16.14).
+  - 29 Dec (#1613): Backstage: a door and its frame, a cart, a big coin and a big key, and short skirts that stay whole.
+  - 29 Dec (#1584): Made with AI: the starters and class films say so.
+  - 28 Dec (#1551): A scene that waits for something to be moved says so (7.19).
+  - 28 Dec (#1579): Backstage: short skirts that stay whole, doors that turn about their hinge, and solid parts.
+  - 28 Dec (#1603): Asset kit: clear the browser's temporary folder after a video or pictures.
+  - 28 Dec (#1578): Made with AI: a change in the studio marks the block it changed (S4's part).
+  - 28 Dec (#1573): Format 1.21.0: a scene can have tracks (27.3).
+  - 28 Dec (#1580): Asset kit: a review video never leaves out its voices.
+  - 28 Dec (#1543): Format 1.21.0: background sounds, and Stop here (11.13).
+  - 28 Dec (#1542): Format 1.21.0: a frame's plan can keep decisions and variables (13.10).
 - Merged (#1434, 26 Dec; 16.10; the owner's yes, for **S1** and **S8**): **the animals walk in three story starters too**, before the first installer. In Granny’s Visitor the wolf walks up to Red and to Granny and runs off; in Who Took the Apple? Autumn walks to the table; in The Owl and the Key the cat walks to the tree. Nothing that flies, swims or floats changes. Each walk is straight and clear of everything. A tree out of the picture is added to Granny’s scenes for the wolf to run to. Five frames last 1 or 2 seconds longer, and their plans say so. Format 1.19.0; no app code.
 - Merged (#1424, 26 Dec; 16.9, use cases 1 and 2; the owner's yes, for **D**): **the animals walk in the fox and pig class films** (`tools/starters/src/class-films/`). They use **walk to**, **run to**, **enter from** and **exit to** in place of sliding; only the rabbit's hop, the wolf's lean and the carrot still move without legs. Two things differ from the spec. An animal's walk has no **how long**, so the rabbit gets to the bridge first and the fox comes up behind; and in scene 1 he comes towards the camera to a low bush, so the check finds it if his turn to the rabbit is missing (D's request). In `-bug-turn` he turns to the tree. In `three-little-pigs-to-code`, scene 3 keeps its house, trees and bush on the stage and leaves only Pip and the wolf for **Set up from storyboard** (`unstaged` now names objects): placed from its sketch, the roundhouse stood full size 23 m off, over 20 seconds' walk for Pip.
 - Merged (#1403, 26 Dec; found while building 7.21): **a film from a newer StoryStage is never called damaged.** If this one can't read it, the message says to update StoryStage (`file.ts`; spec 03 section 1.2). It matters from the first update on: a film with a marker in its code won't open in an app from before 1.20.0.
@@ -636,6 +742,58 @@ Each session keeps its own section current. Newest entries first. One line each.
   - 26 Dec (this PR; 18.5; found by D, asked for by **S1**, before the public Windows installer) **A problem report never quotes an error's own words** (`packages/diagnostics`, spec 15 section 2), which could name a film's characters. It keeps our own fixed sentences, and each error's kind and place. Everyone: our code says a problem with `logProblem('…', error)`, not `console.error` or `console.warn`; ESLint says so. The self-test's report does the same, and says "the open film", not its title, as **Settings › Self-test** checks that film too. The policy file's message never quoted the file.
   - 25 Dec (this PR; #1385, found by S6, asked for by S1; words by D; spec 14 section 4.8) **A part Blocks can't show no longer blanks the studio.** Only the code area says so, with See it in Tiles, or Show as text where the class has Blocks only. Seen with a joint that moves. All 20 of S6's Alice worlds, opened afresh since #1387, show whole in Blocks, so a film from Alice is told to open its world again.
 - **Next:** if the film open before can't be saved, keep an Alice world's answers (S1, #1272).
+- **On main since 28 December, each merged by the owner** (the list made by S1 on 1 Jan 2027 from GitHub; the newest first):
+  - 1 Jan (#1818): S5/new-menu-names`, S5, Action (procedure)… and Question (function)… in the New menu (the owner, 1 Jan).
+  - 1 Jan (#1811): S5/new-film-names`, S5, New film or interactive experience (the owner, 1 Jan).
+  - 1 Jan (#1810): S5/recorded-lines`, S5, speak lines recorded ahead (spec 06 section 4.6).
+  - 1 Jan (#1803): S5/other-colour`, S5, any colour by its code in the panels.
+  - 1 Jan (#1799): 11.11: an export lets go when the studio closes, and the loop advice names the endless scene.
+  - 1 Jan (#1771): The export window says to keep StoryStage in sight.
+  - 1 Jan (#1631): 11.11: the studio's part of films written as they're made.
+  - 1 Jan (#1788): A switch to see into the Room from outside.
+  - 1 Jan (#1778): Pose: put back a joint that starts out of its place.
+  - 31 Dec (#1768): A shape's picture can be the same day and night, or dimmer at night.
+  - 31 Dec (#1765): Ctrl+Z undoes a choice just made.
+  - 31 Dec (#1757): Long methods open much sooner in Blocks, above all with a screen reader on.
+  - 31 Dec (#1753): An export keeps its own film's models, sounds and pictures when another film is opened.
+  - 31 Dec (#1750): Learners can add a picture to a simple shape.
+  - 31 Dec (#1749): A long list of objects has a scroll of its own.
+  - 31 Dec (#1740): Billboard pictures: the best size, and a note on a small one.
+  - 31 Dec (#1738): One question for an Alice world's pictures, and a shape's picture in its settings.
+  - 30 Dec (#1733): Billboards in Backstage, with a picture on each side.
+  - 30 Dec (#1720): 3D text and 3D shapes in Backstage, for interactive films.
+  - 30 Dec (#1695): Settings in seven tabs.
+  - 30 Dec (#1698): Open an Alice world… offers a world saved as .a3p.zip.
+  - 30 Dec (#1665): Rehearse says when a block asked for an item that isn’t in a list (27.9).
+  - 30 Dec (#1678): Draw a track in the scene view, by pointer or keyboard (27.3).
+  - 30 Dec (#1664): New ▸ Scene variable… makes a list that a scene remembers (27.9).
+  - 30 Dec (#1681): One tap on a number's button gives one answer (27.4).
+  - 30 Dec (#1662): Lists in Blocks: set one item, and a loop takes any list by hand (27.9).
+  - 30 Dec (#1666): Arrow buttons take one row in a scene with no up arrow (27.4).
+  - 30 Dec (#1615): The score on the picture, and film variables in the studio (27.1).
+  - 30 Dec (#1623): A joystick, its two buttons and a gamepad, joined to a film (27.4).
+  - 30 Dec (#1577): Blocks: any list can be added to, and an item taken out (7.18).
+  - 30 Dec (#1617): Buttons for a scene's keys, for a viewer without a keyboard (27.4).
+  - 30 Dec (#1651): View arrows over the picture, and a bigger picture on small laptops (7.2).
+  - 30 Dec (#1658): Learn: an imported Alice world's starting words and sketches aren't the learner's own.
+  - 30 Dec (#1564): Moving things in Rehearse, the Screening room and Blocks (7.19).
+  - 30 Dec (#1654): Choose another model for an object (10.14).
+  - 29 Dec (#1610): The question box: what a film asks its viewer, and the blocks back in the menus (27.6).
+  - 29 Dec (#1641): The AI mark's tip waits while something is being dragged.
+  - 29 Dec (#1628): The Alice report can add a short wait to a loop that would stop the film (9.8, second half).
+  - 29 Dec (#1589): Made with AI: the saved mark in Blocks, and beside scene variables (S5's part).
+  - 29 Dec (#1570): The Prompter's plan draws and changes decisions and variables (13.10).
+  - 29 Dec (#1629): Settings says when this device's settings aren't all in force.
+  - 29 Dec (#1616): Blocks: true and false can be read, an event's values sit in its words, and questions go in them.
+  - 29 Dec (#1630): The asset kit's review video works whichever way the web app saves a film.
+  - 29 Dec (#1627): An interrupted Alice import keeps its answers (9.8, first half).
+  - 29 Dec (#1634): The Production stage says which models it can't find as soon as the scene shows.
+  - 29 Dec (#1619): Settings has a gamepad check, to try one before the joystick is finished (27.4).
+  - 28 Dec (#1599): Blocks checks a typed number against its limit, as Tiles does.
+  - 28 Dec (#1537): Move things: the strip, its link to the stage and the badges (7.19).
+  - 28 Dec (#1553): The Sound view: background sounds and "Stop here" (11.13).
+  - 28 Dec (#1534): The small pencil for AI blocks changed since (7.22).
+  - 28 Dec (#1529): Sound view: music is quieter under speech, not only in an export.
 - Merged:
   - 28 Dec (#1527, merged by the owner): **the guide says to open a film early, so its voices are ready.**
   - 28 Dec (#1502, merged by the owner): **nothing on the page moves as a scene is rehearsed,** with Speed below the picture (the owner's choice).
@@ -910,6 +1068,66 @@ Each session keeps its own section current. Newest entries first. One line each.
 - In review:
   - 26 Dec (this PR, a document; asked for by S1): **the design of the "made with AI" mark, saved with the film** (spec 01, 4.7; spec 14, 3j), for the first update. Each block AI made keeps a small "AI", with a small pencil once somebody changes it (the owner's choice, 26 Dec). Nothing is built, and no code starts until the public Windows installer is out.
   - 25 Dec (this PR; S1's review of #1387): **what stopped an Alice film in Rehearse, or locked it, doesn't** (spec 19, 5.2 to 5.4 and 6). Three things stopped the whole film, found by playing the 20 sample worlds in Edge: a part Backstage's model hasn't got (a car's door) is a note now, a size of 0 is 0.01, and a timer of 0 seconds is 0.1. A value of the wrong kind in an event, a class's variable or an input's default is emptied or left out, tested over every event, so the film can be edited.
+- **On main since 28 December, each merged by the owner** (the list made by S1 on 1 Jan 2027 from GitHub; the newest first):
+  - 1 Jan (#1821): Spec 19 section 4.4: Alice's ocean floor is blue water, so it comes in as Water.
+  - 1 Jan (#1822): Spec 19: the Alice report says words show as captions, not bubbles.
+  - 1 Jan (#1820): Spec 19 section 4.4: the report calls the Room's ceiling plain.
+  - 1 Jan (#1808): Spec 19 section 4.4 and spec 25 section 2.5: poses and joint blocks of people who take a Sims 2 person's place.
+  - 1 Jan (#1809): Spec 14 section 2.3 item 10: any colour by its code in Blocks and Tiles.
+  - 1 Jan (#1801): Alice import: a mixed colour stays the very colour.
+  - 1 Jan (#1764): Learn: a first-time tip on how to show a score.
+  - 1 Jan (#1800): Joints move in films from Alice (spec 25, 2.4).
+  - 1 Jan (#1796): Alice import: the set-up takes no time, and photos lie as Alice shows them.
+  - 1 Jan (#1791): Alice import: 3D text is 8% as thick as its letters are tall.
+  - 1 Jan (#1787): Alice import: Alice's room comes in.
+  - 1 Jan (#1785): Alice import: see-through grounds, moved joints and people's poses.
+  - 1 Jan (#1774): Design: joints that move, and see-through grounds, in films from Alice (0109).
+  - 31 Dec (#1781): Alice import: the report can be exported as a text file.
+  - 31 Dec (#1770): Alice import: the tip about adding a picture is for shapes too.
+  - 31 Dec (#1752): Alice import: shapes' radius, see-through grounds, and joints only said to be moved when they were.
+  - 31 Dec (#1748): Alice import: a world's own pictures come in, on billboards and shapes.
+  - 31 Dec (#1700): Joints, unnamed colours and unchosen sounds no longer stop a film.
+  - 31 Dec (#1741): Alice import: name a model from its maker's own gallery, and say what to do.
+  - 31 Dec (#1734): Alice import: 3D text, simple shapes and billboards (spec 19, section 4).
+  - 30 Dec (#1723): Alice import: poses from Alice's scene editor come in.
+  - 30 Dec (#1726): Alice import: scene starts, questions about parts, variables in reach, short waits (four drafts as one).
+  - 30 Dec (#1697): Alice import: whole-number division, 3D text's words, and .a3p.zip titles.
+  - 30 Dec (#1694): Alice import: shapes come in at their true size, and a pose is reported once.
+  - 30 Dec (#1693): Alice import: a value or a part that's missing no longer stops the film.
+  - 30 Dec (#1692): Alice import: a scene's own variables come in, lists of objects too.
+  - 30 Dec (#1690): Alice import: say and think come across from worlds made before Alice 3.6.
+  - 30 Dec (#1689): Alice import: an Alice project's own sounds come in with it.
+  - 30 Dec (#1686): Alice import: worlds with a name used twice, and Alice 3.7's exports, open.
+  - 30 Dec (#1663): Alice import: say where a world's shared list will play differently (27.9).
+  - 30 Dec (#1685): Tiles: an event shows the details it has, as Blocks does.
+  - 30 Dec (#1683): The scene's old random number is offered nowhere (22, 7.3).
+  - 30 Dec (#1679): Tiles: "add ▾" asks for "item 2", as Blocks does (27.9).
+  - 30 Dec (#1660): Tiles: lists that a scene remembers (27.9).
+  - 30 Dec (#1657): Lists that a scene remembers: the shared model for both editors (27.9).
+  - 30 Dec (#1655): Design: a list that a scene remembers (27.9).
+  - 30 Dec (#1650): Alice import: how loud a sound plays comes across (11.13).
+  - 29 Dec (#1620): Story API: steer with the joystick, and its two buttons (27.4).
+  - 29 Dec (#1594): Film variables in the menus, their names, and a score's words (27.1).
+  - 29 Dec (#1574): Tracks in the Story API: the Track class and "go along" (27.3, spec 24 section 5).
+  - 29 Dec (#1590): Made with AI: the saved mark in Tiles (7.22).
+  - 29 Dec (#1571): "Ask to choose": a question whose answer is picked from a list (27.6, spec 22 section 7.1).
+  - 29 Dec (#1635): An imported world's rows of sketches aren't the learner's plan (WP9).
+  - 29 Dec (#1568): Chance on no object: random numbers, and a random item from a list (spec 22, 7.3).
+  - 29 Dec (#1609): An imported Alice world starts with a logline, a synopsis and a first frame.
+  - 29 Dec (#1562): "=, ignoring capitals": a comparison for words (27.6, spec 22).
+  - 29 Dec (#1541): Alice import: "place" also turns the thing, as Alice's does.
+  - 29 Dec (#1618): Alice import: a picture for paint, or a move that goes by the scene, no longer stops the film.
+  - 29 Dec (#1588): AiWords: what the "made with AI" mark says, for both editors (7.22).
+  - 29 Dec (#1626): Alice import: a short wait for a loop that would stop the film (9.8, S6's half).
+  - 28 Dec (#1614): An event's own values hold no question to the viewer (27.6).
+  - 28 Dec (#1602): Spec 22: names for the joystick's two buttons, and saved progress as the owner approved it (27.2, 27.4).
+  - 28 Dec (#1554): Tiles and the Alice import: moving things as the film plays (7.19, part 2).
+  - 28 Dec (#1560): Spec 22: what S1 settled on film variables, saving, controls and questions.
+  - 28 Dec (#1591): The number menu offers only 0 to 1 where nothing else works, such as opacity.
+  - 28 Dec (#1549): Story API 0.20.0: the two events for dragging (7.19, part 1).
+  - 28 Dec (#1539): Older films keep their look when the joints are mended, and say what may not (raises the format).
+  - 28 Dec (#1460): Spec 22: what interactive stories need, from the Alice review (choices A to E).
+  - 28 Dec (#1522): Curly apostrophes in the Story API's and Alice import's messages.
 - Merged:
   - 27 Dec (#1426, which holds S5’s #1425, merged by the owner; 7.20): **Blocks and Tiles say so, and why, when a change isn’t made** (words by D).
   - 27 Dec (#1407, merged by the owner; 7.21, #1393): **blocks can go to a marker or face it** (spec 02 section 2a): the rule, the menus and the Alice import. A marker never acts, is never asked a question, and is never a vehicle.
@@ -1049,6 +1267,26 @@ Each session keeps its own section current. Newest entries first. One line each.
 
 - Open:
   - 26 Dec (this pull request; found while reviewing S3's #1400; S1 asked for it now, and approved it at 19b18610): **No steps inside "move with the arrow keys"**. The runtime never runs a block inside `moveWithArrowKeys`, but a plan could put steps after it, which were built there and never happened. The plan check now refuses them, saying where they can go (spec 04 section 6.10). No prompt or tool text changes, so the pins don't. S3's "let the viewer move" (7.19) joins the same list.
+- **On main since 28 December, each merged by the owner** (the list made by S1 on 1 Jan 2027 from GitHub; the newest first):
+  - 1 Jan (#1826): A speak line pauses at ….
+  - 1 Jan (#1816): Each voice about as loud as the others.
+  - 1 Jan (#1812): The voices say around, giraffe, use and lift-off properly.
+  - 1 Jan (#1797): Speak line: “I’ll” is no longer said “ill”.
+  - 1 Jan (#1766): Evaluation: the reply says that moving and turning at once makes a curve.
+  - 31 Dec (#1747): The Prompter: learners can add a picture to a shape.
+  - 31 Dec (#1727): The Prompter: 3D text, 3D shapes, and nothing new sent until it's named.
+  - 30 Dec (#1688): The Prompter plans the joystick and its buttons, with tips for games (27.4, 27.7).
+  - 30 Dec (#1672): The Prompter plans games: a score, film variables, tracks and questions (27.1, 27.3).
+  - 30 Dec (#1667): Eval: the safety rows on 0.1.4, live, kept (54 of 54).
+  - 30 Dec (#1563): The Prompter plans things the viewer moves and drops (7.19).
+  - 29 Dec (#1647): A plan's random number is the block the editors offer (13.10, 7.3).
+  - 29 Dec (#1645): What the Prompter builds is saved as made with AI (7.22).
+  - 29 Dec (#1546): The step editor's lists for questions, names and comparisons (13.10).
+  - 28 Dec (#1545): The Prompter can use what an event gives (13.10, part C).
+  - 28 Dec (#1544): The Prompter plans, builds and ticks variables and comparisons (13.10, part B).
+  - 28 Dec (#1535): The Prompter builds and ticks "if" and "otherwise" steps (13.10, part A).
+  - 28 Dec (#1533): A plan's rules for "if" and "otherwise" (13.10, part A).
+  - 28 Dec (#1523): Prompter: messages people read have curly apostrophes.
 - Merged:
   - 28 Dec (#1526, merged by the owner; 13.10): **the Prompter has its own list of step kinds,** the first step towards decisions in a plan.
   - 27 Dec (#1487, which holds S5’s #1479, merged by the owner; 7.23; spec 04 section 3.2): **Set up from storyboard offers skies, each with its own light** (S5), and `stage_scene`’s answer names the ground, sky, lighting and camera it changed.
@@ -1175,6 +1413,10 @@ Each session keeps its own section current. Newest entries first. One line each.
   - **Smaller Windows updates, the rest** (15.11), after the bigger release: the small installer itself, and the full one taking away models we've dropped (spec 05 sections 4.9 and 4.10). Before the first small update is public, the app itself must have taken and installed a real one (S1). **D** hears when it has a date.
   - **app.storystage.org and Windows have 0.1.4** (aa0ecfff) since 29 Dec, and the website's Download page offers it. A copy of the owner's has updated itself to it. Windows is unsigned until Microsoft's check of the company is done (15.4). The browser copies before it are kept on the server. **S8:** ask the owner before deleting any, naming each.
   - **The web host's secure connections stalled twice on 26 Dec** (09:12 to 09:22 and 09:39 to 09:47 UTC), even from the server to itself, while plain ones didn't. Our sites had few requests and no errors. The owner is asking the host.
+- **On main since 28 December, each merged by the owner** (the list made by S1 on 1 Jan 2027 from GitHub; the newest first):
+  - 30 Dec (#1703): S8's records for 30 December, later.
+  - 30 Dec (#1671): S8's records for 29 and 30 December.
+  - 29 Dec (#1606): S8's records for 28 December.
 - Merged:
   - 1 Jan (#1798, S1's review; merged by the owner; 11.11; spec 08 section 4): **the Windows app exports films of up to 15 minutes.** Four films of 15 minutes, at 1080p with speech and music, were made in it on GitHub's computers: each whole, with its captions in step, in at most 2.3 GB of memory. None has been made in it on a real PC yet. The app went on with its export while covered for 15 minutes and minimised for 25, so S5's mend for Edge (#1794) changes nothing there.
   - 31 Dec (#1782, S1's review; merged by the owner; spec 05 section 6.5): **a saved script, model pack or report keeps its own ending.** Windows had added ".storystage" to an exported script and a model pack, and 0.1.4 still does. **D:** one line in What's new for 0.2.0.
@@ -1321,6 +1563,19 @@ Each session keeps its own section current. Newest entries first. One line each.
 
 ## D Documents
 
+- **On main since 28 December, each merged by the owner** (the list made by S1 on 1 Jan 2027 from GitHub; the newest first):
+  - 31 Dec (#1779): Documents: what the setting for importing models covers, and whose names are sent.
+  - 31 Dec (#1744): Privacy: learners can add a picture to a shape.
+  - 31 Dec (#1731): Privacy: pictures on shapes from an Alice world.
+  - 30 Dec (#1724): DPIA and privacy notice: pictures on billboards.
+  - 30 Dec (#1712): Privacy words: say that the Prompter is sent what's in the scenes.
+  - 30 Dec (#1622): DPIA: a saved place is also cleared at the end of a film, or when it changes.
+  - 30 Dec (#1652): Website: Windows 0.1.4 on the Download and IT pages, and two guide pages.
+  - 29 Dec (#1640): Getting started: how to check the school lock on Windows.
+  - 28 Dec (#1605): DPIA: saved progress in games, as approved (17.3, 27.2).
+  - 28 Dec (#1559): Website: Mark the spot slides and signposts to the asset kit.
+  - 28 Dec (#1540): Mark the spot: a lesson on markers, with slides and a guide section (16.13).
+  - 28 Dec (#1532): IT requirements: correct the repair for an MSI that shares a folder.
 - Merged:
   - 28 Dec (#1513, #1511 and #1504, merged by the owner): **the guide, privacy notice and DPIA for asset kit 0.4.0;** and the website and guide for 0.1.2 and 0.1.3.
   - 26 Dec (#1406, merged by the owner; 18.5, with S5’s #1411): **the pages and the DPIA say what a problem report holds.**
