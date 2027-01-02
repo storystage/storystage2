@@ -42,12 +42,12 @@ const plan = (text: string) => {
 describe('the real schedule', () => {
   const s = schedule(plan(real));
 
-  it('gives the workplan dates: release candidate week 18.5, pilot ends week 24.5, trails done week 42.5', () => {
+  it('gives the workplan dates: release candidate week 18.5, pilot ends week 44.2', () => {
     expect(s.rc).toBe(18.5);
-    expect(s.pilotEnd).toBe(24.5);
-    // WP25 (M14), in the AR and trails lane, ends the whole plan (13 Dec 2026). It moved from
-    // week 37.5 on 27 Dec 2026, as the releases now follow each other (0105).
-    expect(s.end).toBe(42.5);
+    expect(s.pilotEnd).toBe(44.2);
+    // The pilot ends the whole plan since 2 Jan 2027, when the owner let it run to the end of
+    // June, beside the upgrades (WP19, 25.7 weeks).
+    expect(s.end).toBe(44.2);
   });
 
   it('has the critical path in workplan section 5a', () => {

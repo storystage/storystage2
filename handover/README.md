@@ -29,15 +29,15 @@ Everything Claude Code needs to build StoryStage 2, split so that parallel sessi
 
 Eight code sessions plus one documents session. Each owns its own packages, so sessions rarely touch the same files.
 <!-- schedule:roster-summary -->
-With this split the schedule is later than the workplan: **release candidate week 24 (5 Apr 2027), pilot ends week 30 (17 May 2027)**, later strands done by week 59.5 (9 Dec 2027).
+With this split the schedule is later than the workplan: **release candidate week 24 (5 Apr 2027), pilot ends week 49.7 (2 Oct 2027)**, later strands done by week 55.5 (11 Nov 2027).
 <!-- /schedule:roster-summary -->
 
 <!-- schedule:roster -->
 
 | Session | Area | Starts | Items before the release candidate | After it | Critical-path items |
 |---|---|---|---|---|---|
-| [S1](S1-platform-quality.md) | Platform and quality | wk 0 | WP0 → WP1 → WP18a → WP11a → WP23a → WP14b → WP18b → WP23e → WP16d | WP18c, WP21s, WP21, WP22b, WP23f, WP25a, WP23g, WP25e | WP0, WP1, WP18b |
-| [S2](S2-language-runtime-screening.md) | Language, runtime and Screening room | wk 1.5 | WP2 → WP8f → WP6 → WP11b → WP11c → WP11m → WP11d → WP11e → WP11f | WP11g, WP27b, WP27f, WP11h, WP11o, WP11p, WP20 | WP11c |
+| [S1](S1-platform-quality.md) | Platform and quality | wk 0 | WP0 → WP1 → WP18a → WP11a → WP23a → WP14b → WP18b → WP23e → WP16d | WP18c, WP21s, WP21, WP22b, WP25a, WP25e | WP0, WP1, WP18b |
+| [S2](S2-language-runtime-screening.md) | Language, runtime and Screening room | wk 1.5 | WP2 → WP8f → WP6 → WP11b → WP11c → WP11m → WP11d → WP11e → WP11f | WP11g, WP27b, WP27f, WP11h, WP11o, WP11p, WP23f, WP20, WP23g | WP11c |
 | [S3](S3-stage-story-api.md) | Stage and Story API procedures | wk 4.5 | WP5a → WP4b → WP5b → WP4c → WP5d → WP16f | WP26b, WP26c, WP26d, WP26e, WP4e, WP7g, WP27a, WP5e, WP5f, WP5g, WP4f, WP5h, WP23b, WP23d | WP5a, WP4b |
 | [S4](S4-backstage-productions.md) | Backstage and Productions | wk 0 | WP3a → WP10s → WP3b → WP3c → WP8 → WP3i → WP11s → WP16h | WP26a, WP16n, WP16r, WP3t, WP16p, WP16q, WP22a | — |
 | [S5](S5-studio-interface.md) | Studio interface | wk 0 | WP12a → WP12b → WP10a → WP7 → WP10b → WP10c → WP7p → WP7v → WP7s → WP7d → WP12c → WP16e → WP10d → WP10e → WP10f | WP27t, WP27v, WP27d, WP12d, WP10h, WP10i, WP7x, WP23c, WP25b | WP7, WP10b |

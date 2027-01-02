@@ -31,7 +31,8 @@ const short = (d: Date) => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
 const long = (d: Date) => `${short(d)} ${d.getUTCFullYear()}`;
 const parseDate = (s: string) => new Date(`${s}T00:00:00Z`);
 /** "week 18.5 (26 Feb 2027)" */
-export const weekDate = (plan: Plan, weeks: number) => `${weeks} (${long(dateOf(plan, weeks))})`;
+export const weekDate = (plan: Plan, weeks: number) =>
+  `${Number(weeks.toFixed(2))} (${long(dateOf(plan, weeks))})`;
 
 /** Earliest start, then lane, then id: the order of the dependency table and the chart. */
 function byStart(s: Schedule): Scheduled[] {

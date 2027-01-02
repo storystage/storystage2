@@ -34,6 +34,7 @@ The owner, on the order: "Three quick fixes plus improvements already finished a
 11. **Nothing goes out between 0.1.3 and the bigger release, and the bigger release waits for games** (the owner, 28 December 2026: "Wait for the bigger release which I hope we can do in next few days", then "Wait for games", when S1 asked whether to release sooner and add games next). So points 4, 5 and 10 and everything in the table's second row go out together. A fault in 0.1.3 still gets a quick mend, from a branch off ae34c946.
 12. **Windows, if Microsoft's company check isn't finished by then:** unsigned again, on the same day as the browser version (the owner, 28 December 2026).
 13. **More that changes in every film** (the owner, 28 December 2026): people sit on top of a seat, not in it (issue [1520](https://github.com/storystage/storystage2/issues/1520)), and somebody holding something reaches with their free hand. "Walk to" somebody lying down stays as it is.
+14. **The pilot runs from now to the end of June 2027, and the upgrades don’t wait for it** (the owner, 2 January 2027: "All the upgrades that are planned can then move at a faster pace over next two months and not wait for pilot"). The order of the releases stays as above. Solid objects, driving, flying and physics still wait for the pilot (0098), so they’re no longer in 1.2.
 
 ## What follows
 
