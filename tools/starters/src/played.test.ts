@@ -307,7 +307,7 @@ describe('Spaceship: The Three Trials, played', () => {
 
 describe('The Balloon or the Boat?, played', () => {
   it.each([
-    ['left', 'The balloon! Up we go!', 'sky'],
+    ['left', 'The balloon! Let’s fly!', 'sky'],
     ['right', 'The boat! All aboard!', 'sea'],
   ])('a held %s arrow chooses once', async (key, line, scene) => {
     const run = await playScene(balloonOrBoat, 'beach', [

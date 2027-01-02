@@ -222,7 +222,7 @@ export const owlAndTheKey: StarterSpec = {
         call('cat', 'turnToFace', ['owl']),
         call('camera', 'frameShot', ['medium', 'owl, cat'], {}, 'f3-1'),
         voiced('owl', 'Is this your key?', 'f3-1', 2.5),
-        voiced('cat', 'My key! Thank you, Owl.', 'f3-2'),
+        voiced('cat', "That's my key! Thank you, Owl.", 'f3-2'),
         voiced('owl', "You're welcome!", 'f3-2'),
         call('this', 'fadeToBlack'),
       ],
@@ -251,7 +251,7 @@ export const owlAndTheKey: StarterSpec = {
       script: [
         { text: 'The owl is brave. She flies down with the key.' },
         { character: 'Owl', text: 'Is this your key?', frame: 'f3-1' },
-        { character: 'Cat', text: 'My key! Thank you, Owl.', frame: 'f3-2' },
+        { character: 'Cat', text: "That's my key! Thank you, Owl.", frame: 'f3-2' },
         { character: 'Owl', text: "You're welcome!", frame: 'f3-2' },
       ],
     },
